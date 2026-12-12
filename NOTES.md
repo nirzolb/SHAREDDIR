@@ -567,3 +567,15 @@ tient.
 **Questions pour Olivier.** Aucune.
 
 Base : abdf0b2
+
+## 2026-12-13 00h15 (code)
+**Fait.** Rien de changé dans le dépôt depuis 895aac3. La session n'a porté que sur une
+question hors dépôt (connexion d'une tablette au Wi-Fi), sans fichier touché ni suite ici.
+
+**Décidé (Olivier).** Rien de nouveau.
+
+**À faire.** Les entrées du 24 novembre tiennent.
+
+**Questions pour Olivier.** Aucune.
+
+Base : 895aac3
