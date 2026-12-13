@@ -29,7 +29,7 @@ Les contrôles :
 - ECART HAL : un papier accepté absent de HAL, ou un dépôt HAL absent d'ORCID.
 - FAIT EN ATTENTE : une note déposée dans la boîte du CV, ~/00-CHANTIERS-CARE/=BOITES/
   CURRICULUM-VITAE=, par un chantier qui a appris un fait pour le CV, et pas encore rangée
-  dans son sous-dossier traites/.
+  dans son sous-dossier traites/. Un nom qui commence par « . » ou « = » n'est pas une note.
 
 Ce que seul Olivier peut dire, qu'un papier n'aura pas de .tex ou n'ira pas sur HAL, et
 pourquoi, est écrit dans le chantier du CV, exceptions-publis.tsv : ces papiers ne sont
@@ -400,8 +400,9 @@ def boite(ecarts, verifs):
     if not os.path.isdir(BOITE_CV):
         verifs.append(("boîte du CV", "pas encore ouverte"))
         return
+    # « . » et « = » en tête : fichiers du système et mode d'emploi, pas des notes.
     notes = sorted(f for f in os.listdir(BOITE_CV)
-                   if not f.startswith(".") and os.path.isfile(os.path.join(BOITE_CV, f)))
+                   if f[:1] not in (".", "=") and os.path.isfile(os.path.join(BOITE_CV, f)))
     verifs.append(("boîte du CV", "%d note%s en attente" % (len(notes), "s" if len(notes) > 1 else "")))
     if notes:
         ecarts.append({
@@ -534,6 +535,19 @@ def main(argv):
     for e in ecarts:
         e["depuis"] = avant.get(e["type"]) or aujourdhui.isoformat()
         e["jours"] = (aujourdhui - datetime.date.fromisoformat(e["depuis"])).days
+        # Le mail que la tâche du matin envoie tel quel : un par écart, chaque jour qu'il dure.
+        n = e["jours"]
+        e["sujet"] = "%s (%s)" % (e["type"], "vu aujourd'hui" if n == 0 else
+                                  "depuis %d jour%s" % (n, "s" if n > 1 else ""))
+        vu = datetime.date.fromisoformat(e["depuis"]).strftime("%d/%m/%Y")
+        e["corps"] = "\n".join(
+            ["À qui s'adresser : %s." % e["chantier"], "",
+             "Quoi demander : %s" % e["demande"], "", "Le détail :"]
+            + ["- %s" % d for d in e["details"]]
+            + ["", "Écart vu pour la première fois le %s. Ce mail revient chaque matin tant "
+               "qu'il dure." % vu,
+               "Rapport complet : ~/00-CHANTIERS-CARE/ECARTS.md, écrit par "
+               "SHAREDDIR/SCRIPTS/etat-publis.py."])
 
     l = ["# Écarts de la chaîne des publications", "",
          "Contrôle du %s, par SHAREDDIR/SCRIPTS/etat-publis.py. Ne pas éditer : régénéré." %
