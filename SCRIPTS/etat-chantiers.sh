@@ -25,6 +25,7 @@
 #
 #   - Parent : CARE-CHANTIER-Exemple
 #   - En bref : de quoi il s'agit, en une ou deux phrases, sur une seule ligne.
+#   - Copie distante : aucune, voulu (2026-12-13)
 #
 #   ## Journal
 #   - 2026-09-03 ouvert
@@ -34,6 +35,8 @@
 # « Parent : aucun » pour une racine. L'état est le premier mot de la dernière ligne du
 # journal (ouvert, clos, rouvert) ; sans fiche, le chantier est tenu pour ouvert. La fiche
 # est lue dans l'arbre de travail, à défaut dans la branche la plus récente qui en porte une.
+# La ligne « Copie distante : aucune », facultative, n'est écrite que sur décision d'Olivier :
+# un chantier sans dépôt distant est alors dit « voulu », et non compté parmi ceux à rattraper.
 #
 # Le registre nomme des chantiers privés : il sort sous DIR, jamais dans SHAREDDIR, qui est public.
 set -euo pipefail
@@ -151,7 +154,7 @@ depots "$RACINE" 0 | while IFS= read -r D; do
 
   # La fiche : celle de l'arbre de travail, sinon celle de la branche la plus récente qui en
   # porte une, pour qu'un changement de branche ne fasse pas perdre son parent au chantier.
-  FICHE=0; PARENT=""; BREF=""; JOURNAL=""; EFICHE=""; F=$TOP/CHANTIER.md
+  FICHE=0; PARENT=""; BREF=""; JOURNAL=""; EFICHE=""; VOULU=0; F=$TOP/CHANTIER.md
   if [ ! -f "$F" ]; then
     F=""
     for ref in $(g for-each-ref --sort=-committerdate --format='%(refname)' refs/heads refs/remotes); do
@@ -166,6 +169,7 @@ depots "$RACINE" 0 | while IFS= read -r D; do
     case "$PARENT" in aucun|Aucun|aucun.) PARENT="" ;; esac
     BREF=$(sed -n 's/^- En bref[[:space:]]*:[[:space:]]*//p' "$F" | sed -n 1p)
     case "$BREF" in __A_REMPLIR*) BREF="" ;; esac      # le trou du squelette, pas encore rempli
+    if grep -qiE '^- Copie distante[[:space:]]*:[[:space:]]*`?aucune' "$F"; then VOULU=1; fi
     JOURNAL=$(awk '/^## Journal/ { j = 1; next } /^## / { j = 0 }
       j && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { sub(/^- /, ""); printf "%s%s", (n++ ? " ; " : ""), $0 }' "$F")
     EFICHE=$(awk '/^## Journal/ { j = 1; next } /^## / { j = 0 }
@@ -175,7 +179,7 @@ depots "$RACINE" 0 | while IFS= read -r D; do
   # Une ligne par chantier, champs séparés par des tabulations ; l'époque en dernier, pour le tri.
   for v in "$NOM" "$(tilde "$TOP")" "$PARENT" "$EFICHE" "$BREF" "$OUVERT" "$DATE" "$PAR" "$INTERV" \
            "$BRANCHE" "$NMOD" "$NONP" "$NNF" "$NOMSNF" "$NORCH" "$POSTES" "$NPOSTES" "$FINAL" "$FINALOK" \
-           "$URL" "$FICHE" "$JOURNAL" "$NNS" "$NAGENTS"; do
+           "$URL" "$FICHE" "$JOURNAL" "$NNS" "$NAGENTS" "$VOULU"; do
     printf '%s\t' "$(printf '%s' "$v" | tr '\t\n' '  ')"
   done >> "$TMP/lignes"
   printf '%s\n' "${EPOQUE:-0}" >> "$TMP/lignes"
@@ -207,7 +211,7 @@ function avoir(i,   s) {
   s = ""
   if (nmod[i] > 0) s = ajoute(s, nmod[i] " fichier" pl(nmod[i]) " modifié" pl(nmod[i]))
   if (nns[i] > 0) s = ajoute(s, nns[i] " non suivi" pl(nns[i]))
-  if (url[i] == "") s = ajoute(s, "pas de dépôt distant")
+  if (url[i] == "") s = ajoute(s, (voulu[i] ? "pas de dépôt distant (voulu)" : "pas de dépôt distant"))
   else if (nonp[i] > 0) s = ajoute(s, nonp[i] " commit" pl(nonp[i]) " non poussé" pl(nonp[i]))
   if (nnf[i] > 0) s = ajoute(s, nnf[i] " branche" pl(nnf[i]) " non fusionnée" pl(nnf[i]))
   if (norch[i] > 0) s = ajoute(s, norch[i] " branche" pl(norch[i]) " worktree-*")
@@ -250,7 +254,8 @@ function parcours(i, d,   e, k, j) {
   ouvert[n] = $6; date[n] = $7; par[n] = $8; interv[n] = $9; branche[n] = $10
   nmod[n] = $11 + 0; nonp[n] = $12 + 0; nnf[n] = $13 + 0; nomsnf[n] = $14; norch[n] = $15 + 0
   postes[n] = $16; npostes[n] = $17 + 0; final[n] = $18; finalok[n] = $19 + 0; url[n] = $20
-  fiche[n] = $21 + 0; journal[n] = $22; nns[n] = $23 + 0; nagents[n] = $24 + 0; epoque[n] = $25 + 0
+  fiche[n] = $21 + 0; journal[n] = $22; nns[n] = $23 + 0; nagents[n] = $24 + 0; voulu[n] = $25 + 0
+  epoque[n] = $26 + 0
   rang[nom[n]] = n
 }
 END {
@@ -270,6 +275,17 @@ END {
   printf "clôture) se corrige dans la fiche `CHANTIER.md` du chantier.\n\n"
   printf "%d chantier%s : %d actif%s, %d en sommeil (sans commit depuis plus de %d jours), %d clos.\n\n", \
     m, pl(m), compte["actif"], pl(compte["actif"]), compte["en sommeil"], sommeil, compte["clos"]
+  # Les chantiers dont l'historique n'existe que sur ce disque, en tête : ils sont à rattraper,
+  # sauf décision d'Olivier écrite dans leur fiche.
+  for (k = 1; k <= m; k++) {
+    i = ordre[k]
+    if (url[i] != "") continue
+    if (voulu[i]) { nv++; sansv = sansv (sansv == "" ? "" : ", ") nom[i] }
+    else { nsc++; sansc = sansc (sansc == "" ? "" : ", ") nom[i] }
+  }
+  if (nsc > 0) printf "Sans copie hors de ce disque : %d (%s).\n", nsc, sansc
+  if (nv > 0) printf "Sans copie hors de ce disque, comme Olivier l'a décidé : %s.\n", sansv
+  if (nsc + nv > 0) print ""
 
   print "| Chantier | État | Ouvert | Dernière activité | Par | À voir |"
   print "|---|---|---|---|---|---|"
@@ -299,7 +315,7 @@ END {
       print ""
     }
     printf "- Chemin : `%s`\n", chemin[i]
-    printf "- Dépôt distant : %s\n", (url[i] != "" ? "`" url[i] "`" : "aucun")
+    printf "- Dépôt distant : %s\n", (url[i] != "" ? "`" url[i] "`" : (voulu[i] ? "aucun, voulu" : "aucun : ce chantier n'existe que sur ce disque"))
     if (final[i] == "") print "- Finalisé : non déclaré"
     else printf "- Finalisé : `%s`%s\n", final[i], (finalok[i] ? "" : " (absent de cette machine)")
     if (epoque[i] > 0) {
@@ -341,7 +357,7 @@ AWK
 N=$(awk 'END { print NR }' "$TMP/lignes")
 if [ "$N" = 0 ]; then echo "Aucun dépôt git sous $RACINE"; exit 1; fi
 JSON=""; if [ "$SORTIE" != - ]; then JSON=$TMP/registre.json; fi
-sort -t "$(printf '\t')" -k25,25nr "$TMP/lignes" \
+sort -t "$(printf '\t')" -k26,26nr "$TMP/lignes" \
   | awk -v maintenant="$(date +%s)" -v sommeil="$SOMMEIL" -v quand="$(date '+%Y-%m-%d à %Hh%M')" \
         -v machine="$(hostname -s)" -v json="$JSON" -f "$TMP/rendu.awk" > "$TMP/registre"
 
