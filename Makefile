@@ -19,8 +19,11 @@ sha:
 	@printf 'Commit  : %s\n' "$$(git log -1 --format='%h  %ad  %an  %s' --date=short 2>/dev/null || echo 'aucun commit')"
 	@printf 'Branche : %s\n' "$$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
 	@if [ -n "$$(git status --porcelain 2>/dev/null)" ]; then echo "Modifications non commitées :"; git status --short; else echo "Arbre propre."; fi
-	@# Deux cas à ne pas confondre : aucune copie hors de ce disque, ou une branche sans suivi.
-	@if [ -z "$$(git remote 2>/dev/null)" ]; then echo "Commits non poussés : tous, aucun dépôt distant (ce dépôt n'existe que sur ce disque)"; \
+	@# Trois cas à ne pas confondre : aucune copie hors de ce disque, une copie dont le lien est
+	@# perdu (des références refs/remotes/ sans dépôt distant déclaré), une branche sans suivi.
+	@if [ -z "$$(git remote 2>/dev/null)" ]; then \
+	  if [ -n "$$(git for-each-ref refs/remotes 2>/dev/null)" ]; then echo "Commits non poussés : $$(git rev-list --count HEAD --not --remotes), et le lien avec la copie distante est perdu (git remote ne la déclare plus)"; \
+	  else echo "Commits non poussés : tous, aucun dépôt distant (ce dépôt n'existe que sur ce disque)"; fi; \
 	elif n=$$(git rev-list --count @{u}..HEAD 2>/dev/null); then echo "Commits non poussés : $$n"; \
 	else b=$$(git rev-parse --abbrev-ref HEAD 2>/dev/null); echo "Commits non poussés : ? (la branche $$b n'a pas de suivi : git push -u origin $$b)"; fi
 
