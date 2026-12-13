@@ -58,14 +58,16 @@ Il est public dans SHAREDDIR : rien de personnel au-delà de chemins et de conve
   Le script crée de lui-même la copie privée sur GitHub ; n'ajouter `--sans-github` que si
   je le demande. Si la fin de sa sortie me demande quelque chose (gh a échoué, une
   vérification à faire dans mon terminal), me le recopier. TYPE : expose, article (avec
-  `--classe lipics`, `lncs`,
-  `acm` ou `generic`), cours ou doc. Si ce que je dis n'est aucun des quatre (une note, un
-  rapport, une lettre), proposer le plus proche, doc à défaut, et me le faire confirmer ;
-  de même pour le nom, tiré du répertoire s'il manque. Le préfixe CARE-CHANTIER- se met
-  tout seul. Le chantier et son finalisé se rangent côte à côte, jamais l'un dans
-  l'autre. Si le script dit que le lien de l'annuaire est refusé, me recopier la ligne
-  qu'il donne. Puis me dire d'ouvrir une nouvelle session dans le chantier : celle-ci n'en
-  a ni les règles, ni la signature, ni les hooks, et n'y modifie rien. [24 novembre 2026]
+  `--classe lipics`, `lncs`, `acm` ou `generic`), cours, doc, ou gestion pour tenir une
+  affaire de ma machine ou de ma vie courante (notes, relevés datés et scripts, sans LaTeX
+  ni finalisé). Si ce que je dis n'est aucun des cinq (une note, un rapport, une lettre),
+  proposer le plus proche, doc à défaut, et me le faire confirmer ; de même pour le nom,
+  tiré du répertoire s'il manque. Un chantier de gestion se range dans l'annuaire, sans
+  `--projet`, sauf si je dis où. Le préfixe CARE-CHANTIER- se met tout seul. Le chantier
+  et son finalisé se rangent côte à côte, jamais l'un dans l'autre. Si le script dit que le
+  lien de l'annuaire est refusé, me recopier la ligne qu'il donne. Puis me dire d'ouvrir
+  une nouvelle session dans le chantier : celle-ci n'en a ni les règles, ni la signature,
+  ni les hooks, et n'y modifie rien. [24 novembre 2026 ; gestion ajouté le 13 décembre]
 
 ## LaTeX
 - L'environnement recherche est à moi : ne jamais l'utiliser (mais préserver ses
