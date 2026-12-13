@@ -24,10 +24,12 @@
 #                   le script refuse. [24 novembre 2026]
 #   --classe C      pour un article : lipics (défaut), lncs, acm ou generic
 #   --sans-github   pas de copie sur GitHub. Par défaut, le script crée avec gh le dépôt
-#                   privé NOM et y pousse le premier commit : sans dépôt distant, un chantier
-#                   n'existe que sur ce disque. Si gh manque ou échoue, le chantier est créé
-#                   quand même, et la fin de la sortie dit quoi taper. --github, l'ancienne
-#                   option, est accepté et ne change rien. [13 décembre 2026]
+#                   privé NOM, y pousse le premier commit et vérifie que le chantier le déclare
+#                   et que sa branche le suit : sans dépôt distant, un chantier n'existe que sur
+#                   ce disque. Si gh manque ou échoue, le chantier est créé quand même, et la
+#                   fin de la sortie dit quoi taper ; lancé par un assistant, le script lui fait
+#                   demander à Olivier un make sha dans son propre terminal. --github,
+#                   l'ancienne option, est accepté et ne change rien. [13 décembre 2026]
 #   --dir BASE      répertoire où ranger le chantier, créé au besoin (défaut : l'annuaire,
 #                   $CHANTIERS_DIR ou /Users/bournez/00-CHANTIERS-CARE). Rangé ailleurs, le
 #                   chantier reçoit un lien symbolique dans l'annuaire : c'est là que le
@@ -200,22 +202,40 @@ if [ "$DOGIT" = 1 ]; then
   # La copie privée sur GitHub, par défaut : sans elle, l'historique du chantier n'existe que
   # sur ce disque. Un échec ne défait pas le chantier ; il est dit en fin de sortie, avec la
   # commande à taper. [13 décembre 2026]
-  GH_ECHEC=""
+  # La copie créée, on vérifie dans la foulée que le dépôt la déclare et que la branche la
+  # suit : un chantier a déjà perdu, juste après son premier envoi, la déclaration de son dépôt
+  # distant, et ses enregistrements suivants ne sont jamais partis. [13 décembre 2026]
+  GH_ECHEC=""; GH_URL=""
   if [ "$GITHUB" = 1 ]; then
     if ! command -v gh >/dev/null 2>&1; then
       GH_ECHEC="gh est introuvable ici (absent de la machine, ou hors de portée de cette session)"
-    elif gh repo create "$NOM" --private --source=. --remote=origin --push; then :
+    elif gh repo create "$NOM" --private --source=. --remote=origin --push; then
+      if ! git remote get-url origin >/dev/null 2>&1; then
+        GH_ECHEC="la copie a été créée sur GitHub, mais ce dépôt ne la déclare pas"
+        GH_URL=$(gh repo view "$NOM" --json url -q .url 2>/dev/null)
+        GH_URL=${GH_URL:-https://github.com/<compte>/$NOM}
+      elif ! git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+        GH_ECHEC="la copie a été créée sur GitHub, mais la branche ne la suit pas"
+      fi
     else
       GH_ECHEC="gh a échoué (pas connecté, réseau refusé à cette session, ou un dépôt $NOM existe déjà sur GitHub)"
     fi
   fi
+fi
+# Lancé par un assistant ? Une écriture de .git/config faite dans son bac à sable peut, semble-t-il,
+# ne pas lui survivre alors que l'envoi a eu lieu : la vérification ci-dessus passerait, et la
+# perte ne se verrait que plus tard, du terminal d'Olivier. [13 décembre 2026]
+ASSISTANT=0
+if [ -n "${CLAUDECODE:-}${CLAUDE_CODE_ENTRYPOINT:-}${CODEX_SANDBOX:-}${CODEX_SANDBOX_NETWORK_DISABLED:-}${CODEX_THREAD_ID:-}" ] || [ ! -t 1 ]; then
+  ASSISTANT=1
 fi
 
 echo
 echo "Chantier ouvert : $CH"
 if [ -n "$POSER" ] && [ "${LIEN_REFUSE:-0}" = 0 ]; then echo "  lien dans l'annuaire, pour le registre : $POSER"; fi
 if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 1 ] && [ -z "${GH_ECHEC:-}" ]; then
-  echo "  copie privée sur GitHub : $(git remote get-url origin 2>/dev/null || echo origin)"
+  echo "  copie privée sur GitHub : $(git remote get-url origin 2>/dev/null), vérifiée : déclarée,"
+  echo "        et la branche $(git rev-parse --abbrev-ref HEAD 2>/dev/null) la suit"
 fi
 if [ -n "$DEST" ]; then
   if [ "$FINAL_CREE" = 1 ]; then echo "  finalisé, créé à côté du chantier : $DEST (DEST dans Makefile.local)"
@@ -248,14 +268,25 @@ if [ "${LIEN_REFUSE:-0}" = 1 ]; then
 fi
 if [ "$DOGIT" = 1 ] && [ -n "${GH_ECHEC:-}" ]; then
   echo
-  echo "ATTENTION : la copie privée sur GitHub n'a pas été faite : $GH_ECHEC."
-  echo "Le chantier est créé, mais il n'existe que sur ce disque. À taper dans ton terminal :"
-  if git remote get-url origin >/dev/null 2>&1; then
+  echo "ATTENTION : la copie privée sur GitHub n'est pas en place : $GH_ECHEC."
+  echo "Le chantier est créé, mais ses enregistrements ne partent pas. À taper dans ton terminal :"
+  if [ -n "${GH_URL:-}" ]; then
+    # la copie existe sur GitHub, le dépôt ne la déclare pas : renouer, ne pas recréer
+    echo "    cd \"$CH\" && git remote add origin $GH_URL.git && git push -u origin main"
+  elif git remote get-url origin >/dev/null 2>&1; then
     # le dépôt est créé sur GitHub, seul l'envoi du premier commit a manqué
     echo "    cd \"$CH\" && git push -u origin main"
   else
     echo "    cd \"$CH\" && gh repo create $NOM --private --source=. --remote=origin --push"
   fi
+fi
+if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 1 ] && [ "$ASSISTANT" = 1 ]; then
+  echo
+  if [ -z "${GH_ECHEC:-}" ]; then echo "Assistant qui a lancé ce script : dire à Olivier de vérifier la copie dans son propre terminal :"
+  else echo "Assistant qui a lancé ce script : dire à Olivier, une fois la commande ci-dessus passée, de vérifier"; echo "la copie dans son propre terminal :"; fi
+  echo "    cd \"$CH\" && make sha"
+  echo "doit répondre « Commits non poussés : 0 ». Une écriture de .git/config faite dans un bac à"
+  echo "sable peut ne pas lui survivre : la copie existe alors, mais le chantier ne la connaît plus."
 fi
 if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 0 ]; then
   echo
