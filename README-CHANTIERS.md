@@ -63,6 +63,16 @@ le dit fort à chaque début de session, jusqu'à ce qu'Olivier décide : la cop
 reçoit que ce que git suit : les PDF compilés et les fichiers ignorés n'y sont pas, la
 sauvegarde du disque reste nécessaire. [13 décembre 2026]
 
+Une copie peut aussi exister et ne plus rien recevoir : un chantier a perdu, juste après son
+premier envoi, la déclaration de son dépôt distant dans `.git/config`, et pendant six
+semaines rien n'est parti. La cause n'est pas établie ; la piste, non vérifiée, est une
+commande lancée dans le bac à sable d'un assistant, où l'écriture de la configuration ne
+survivrait pas à la commande. Le début de session le reconnaît (« ATTENTION : ce chantier a
+perdu le lien avec sa copie »), `make sha` aussi dans les chantiers ouverts depuis, et la
+commande donnée renoue, sans forçage. Le script vérifie la copie aussitôt créée ; lancé par un assistant, il lui fait
+demander à Olivier un `make sha` dans son propre terminal, qui doit répondre « Commits non
+poussés : 0 ». [13 décembre 2026]
+
 Un chantier ouvert depuis un autre en est l'enfant : lancé dans le répertoire d'un chantier,
 le script écrit ce parent dans la fiche `CHANTIER.md` du nouveau. `--parent NOM` pour en
 désigner un autre, `--sans-parent` pour une racine.
@@ -250,6 +260,7 @@ même état, rien à synchroniser.
 | `git am` : « previous rebase directory still exists » | reliquat d'un `--3way` interrompu : `git am --abort`, puis `make am` (qui abandonne désormais de lui-même entre deux tentatives) |
 | `gh` refuse | `gh auth login` (une fois ; code affiché dans le terminal, à saisir sur github.com) |
 | `nouveau-chantier.sh` finit par « ATTENTION : la copie privée sur GitHub n'a pas été faite » | taper la ligne qu'il donne, depuis ton terminal ; si `gh` refuse, `gh auth login` d'abord |
+| le hook avertit « ce chantier a perdu le lien avec sa copie » ; `make sha` dit « le lien avec la copie distante est perdu » | taper la commande `git remote add ... && git push -u ...` qu'il donne : elle renoue sans forcer. Pas de `gh repo create`, qui échoue, le nom étant pris |
 | `git push` : aucun dépôt distant ; le hook avertit « aucune copie hors de ce disque » | `gh repo create NOM --private --source=. --remote=origin --push` ; si Olivier n'en veut pas, `- Copie distante : aucune, voulu (AAAA-MM-JJ)` dans `CHANTIER.md` |
 | `claude` demande un code par mail | connecter d'abord le navigateur à claude.ai, puis `claude auth login` |
 | Claude Code laisse un fichier « A » non commité | c'est le tien (ajouté par toi) : `git commit` depuis ton terminal, à ton nom |

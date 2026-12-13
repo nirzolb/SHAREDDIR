@@ -10,6 +10,8 @@ Début de session sur ce chantier. Ne modifie rien pour l'instant.
    copie hors de ce disque : pose alors la question une fois, créer la copie privée sur
    GitHub, oui ou non, et écris la réponse comme le dit AGENTS.md (« Copie hors de ce
    disque »), dans `=LISEZ-MOI-SUR-CE-CHANTIER.md` et, si c'est non, dans `CHANTIER.md`.
+   S'il dit que le lien avec la copie est perdu, il n'y a pas de question : dis-le, et
+   donne à Olivier la commande qui renoue.
 4. Résume en cinq lignes au plus où en est le chantier : dernier commit, ce qui reste à
    faire, les questions ouvertes. Si NOTES.md mentionne un fichier dans passations/, lis-le.
 5. Propose la prochaine étape et attends l'accord d'Olivier. Consigne éventuelle : $ARGUMENTS

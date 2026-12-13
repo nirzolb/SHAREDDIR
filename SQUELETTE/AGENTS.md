@@ -69,6 +69,12 @@ main.
   `=LISEZ-MOI-SUR-CE-CHANTIER.md`, et dans `CHANTIER.md` la ligne
   `- Copie distante : aucune, voulu (AAAA-MM-JJ)`, qui fait taire l'avertissement. Pas de
   réponse : la question va dans l'entrée de passation, jamais en remarque de routine.
+  Si le hook dit que le lien avec la copie est perdu (le dépôt a été envoyé, mais ne déclare
+  plus de dépôt distant), la copie existe : pas de question, tu le dis à Olivier en premier
+  et tu lui donnes la commande du hook, qui renoue sans rien forcer. Une commande de ce
+  genre lancée par toi, Olivier la vérifie ensuite par `make sha` dans son propre terminal
+  (« Commits non poussés : 0 ») : une écriture de `.git/config` faite dans un bac à sable
+  peut ne pas lui survivre (la piste, non vérifiée, d'un lien déjà perdu).
 - **Fin**, ou avant qu'Olivier change de surface ou d'assistant. `make` doit passer. Une
   entrée à la fin de `NOTES.md`, `## AAAA-MM-JJ HHhMM (surface)`, avec quatre rubriques,
   Fait, Décidé, À faire, Questions pour Olivier, terminée par `Base : <sha court>`. Commit

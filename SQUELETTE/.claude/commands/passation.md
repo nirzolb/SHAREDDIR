@@ -14,7 +14,9 @@ Fais, dans l'ordre :
    Si `git remote` ne rend rien, le chantier n'a aucune copie hors de ce disque : tant que
    `CHANTIER.md` ne porte pas la décision d'Olivier (`- Copie distante : aucune, voulu`),
    l'entrée lui pose sous « Questions pour Olivier » la question « Créer la copie privée de
-   ce chantier sur GitHub ? » ; si elle la porte, n'en parle pas.
+   ce chantier sur GitHub ? » ; si elle la porte, n'en parle pas. Sauf si le hook de
+   démarrage a dit que le lien avec la copie est perdu : la copie existe, et l'entrée donne
+   sous « À faire » la commande qui renoue, tant qu'Olivier ne l'a pas tapée.
 4. Si une sortie, une commande ou un piège a changé pendant la session, mets à jour
    `=LISEZ-MOI-SUR-CE-CHANTIER.md`. S'il lui reste des trous `__A_REMPLIR__`, dis-le dans
    l'entrée plutôt que de les laisser en silence. Si le sujet du chantier a changé, mets à
