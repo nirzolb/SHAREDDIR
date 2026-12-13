@@ -37,6 +37,8 @@
 # est lue dans l'arbre de travail, à défaut dans la branche la plus récente qui en porte une.
 # La ligne « Copie distante : aucune », facultative, n'est écrite que sur décision d'Olivier :
 # un chantier sans dépôt distant est alors dit « voulu », et non compté parmi ceux à rattraper.
+# Un chantier sans dépôt distant déclaré mais qui garde des références refs/remotes/ a été
+# envoyé, puis a perdu le lien avec sa copie : il est dit à part, « lien perdu ».
 #
 # Le registre nomme des chantiers privés : il sort sous DIR, jamais dans SHAREDDIR, qui est public.
 set -euo pipefail
@@ -115,6 +117,10 @@ depots "$RACINE" 0 | while IFS= read -r D; do
     URL=$(g remote get-url "$DISTANT"); URL=${URL%.git}; URL=${URL#https://github.com/}; URL=${URL#git@github.com:}
     NONP=$(g rev-list --count HEAD --branches --not --remotes)
   fi
+  PERDU=0
+  if [ -z "$DISTANT" ] && [ -n "$(g for-each-ref --format='%(refname)' refs/remotes | grep -v '/HEAD$')" ]; then
+    PERDU=1; NONP=$(g rev-list --count HEAD --branches --not --remotes)
+  fi
 
   # Branches non fusionnées dans la branche principale ; les worktree-* sont comptées à part,
   # ce sont les restes d'agents lancés en isolation.
@@ -179,7 +185,7 @@ depots "$RACINE" 0 | while IFS= read -r D; do
   # Une ligne par chantier, champs séparés par des tabulations ; l'époque en dernier, pour le tri.
   for v in "$NOM" "$(tilde "$TOP")" "$PARENT" "$EFICHE" "$BREF" "$OUVERT" "$DATE" "$PAR" "$INTERV" \
            "$BRANCHE" "$NMOD" "$NONP" "$NNF" "$NOMSNF" "$NORCH" "$POSTES" "$NPOSTES" "$FINAL" "$FINALOK" \
-           "$URL" "$FICHE" "$JOURNAL" "$NNS" "$NAGENTS" "$VOULU"; do
+           "$URL" "$FICHE" "$JOURNAL" "$NNS" "$NAGENTS" "$VOULU" "$PERDU"; do
     printf '%s\t' "$(printf '%s' "$v" | tr '\t\n' '  ')"
   done >> "$TMP/lignes"
   printf '%s\n' "${EPOQUE:-0}" >> "$TMP/lignes"
@@ -211,7 +217,8 @@ function avoir(i,   s) {
   s = ""
   if (nmod[i] > 0) s = ajoute(s, nmod[i] " fichier" pl(nmod[i]) " modifié" pl(nmod[i]))
   if (nns[i] > 0) s = ajoute(s, nns[i] " non suivi" pl(nns[i]))
-  if (url[i] == "") s = ajoute(s, (voulu[i] ? "pas de dépôt distant (voulu)" : "pas de dépôt distant"))
+  if (url[i] == "") s = ajoute(s, (voulu[i] ? "pas de dépôt distant (voulu)" : \
+    (perdu[i] ? "lien perdu avec la copie distante" (nonp[i] > 0 ? ", " nonp[i] " commit" pl(nonp[i]) " non poussé" pl(nonp[i]) : "") : "pas de dépôt distant")))
   else if (nonp[i] > 0) s = ajoute(s, nonp[i] " commit" pl(nonp[i]) " non poussé" pl(nonp[i]))
   if (nnf[i] > 0) s = ajoute(s, nnf[i] " branche" pl(nnf[i]) " non fusionnée" pl(nnf[i]))
   if (norch[i] > 0) s = ajoute(s, norch[i] " branche" pl(norch[i]) " worktree-*")
@@ -255,7 +262,7 @@ function parcours(i, d,   e, k, j) {
   nmod[n] = $11 + 0; nonp[n] = $12 + 0; nnf[n] = $13 + 0; nomsnf[n] = $14; norch[n] = $15 + 0
   postes[n] = $16; npostes[n] = $17 + 0; final[n] = $18; finalok[n] = $19 + 0; url[n] = $20
   fiche[n] = $21 + 0; journal[n] = $22; nns[n] = $23 + 0; nagents[n] = $24 + 0; voulu[n] = $25 + 0
-  epoque[n] = $26 + 0
+  perdu[n] = $26 + 0; epoque[n] = $27 + 0
   rang[nom[n]] = n
 }
 END {
@@ -281,11 +288,13 @@ END {
     i = ordre[k]
     if (url[i] != "") continue
     if (voulu[i]) { nv++; sansv = sansv (sansv == "" ? "" : ", ") nom[i] }
+    else if (perdu[i]) { npe++; perdus = perdus (perdus == "" ? "" : ", ") nom[i] }
     else { nsc++; sansc = sansc (sansc == "" ? "" : ", ") nom[i] }
   }
   if (nsc > 0) printf "Sans copie hors de ce disque : %d (%s).\n", nsc, sansc
+  if (npe > 0) printf "Lien perdu avec la copie distante, rien n'y part plus : %d (%s).\n", npe, perdus
   if (nv > 0) printf "Sans copie hors de ce disque, comme Olivier l'a décidé : %s.\n", sansv
-  if (nsc + nv > 0) print ""
+  if (nsc + npe + nv > 0) print ""
 
   print "| Chantier | État | Ouvert | Dernière activité | Par | À voir |"
   print "|---|---|---|---|---|---|"
@@ -315,7 +324,8 @@ END {
       print ""
     }
     printf "- Chemin : `%s`\n", chemin[i]
-    printf "- Dépôt distant : %s\n", (url[i] != "" ? "`" url[i] "`" : (voulu[i] ? "aucun, voulu" : "aucun : ce chantier n'existe que sur ce disque"))
+    printf "- Dépôt distant : %s\n", (url[i] != "" ? "`" url[i] "`" : (voulu[i] ? "aucun, voulu" : \
+      (perdu[i] ? "lien perdu : le chantier a été envoyé, mais ne déclare plus son dépôt distant" : "aucun : ce chantier n'existe que sur ce disque")))
     if (final[i] == "") print "- Finalisé : non déclaré"
     else printf "- Finalisé : `%s`%s\n", final[i], (finalok[i] ? "" : " (absent de cette machine)")
     if (epoque[i] > 0) {
@@ -326,7 +336,7 @@ END {
     if (nmod[i] > 0) t = ajoute(t, nmod[i] " fichier" pl(nmod[i]) " modifié" pl(nmod[i]) " non commité" pl(nmod[i]))
     if (nns[i] > 0) t = ajoute(t, nns[i] " non suivi" pl(nns[i]))
     printf "- Branche courante : `%s`, %s\n", branche[i], (t == "" ? "arbre propre" : t)
-    if (url[i] != "") printf "- Non poussé : %s\n", (nonp[i] > 0 ? nonp[i] " commit" pl(nonp[i]) : "rien")
+    if (url[i] != "" || perdu[i]) printf "- Non poussé : %s\n", (nonp[i] > 0 ? nonp[i] " commit" pl(nonp[i]) : "rien")
     if (nnf[i] > 0) printf "- Branches non fusionnées dans la branche principale : %d (%s)\n", nnf[i], nomsnf[i]
     if (norch[i] > 0) printf "- Branches `worktree-*` laissées par des agents : %d\n", norch[i]
     if (npostes[i] > 0) printf "- Postes en plus : %s\n", postes[i]
@@ -357,7 +367,7 @@ AWK
 N=$(awk 'END { print NR }' "$TMP/lignes")
 if [ "$N" = 0 ]; then echo "Aucun dépôt git sous $RACINE"; exit 1; fi
 JSON=""; if [ "$SORTIE" != - ]; then JSON=$TMP/registre.json; fi
-sort -t "$(printf '\t')" -k26,26nr "$TMP/lignes" \
+sort -t "$(printf '\t')" -k27,27nr "$TMP/lignes" \
   | awk -v maintenant="$(date +%s)" -v sommeil="$SOMMEIL" -v quand="$(date '+%Y-%m-%d à %Hh%M')" \
         -v machine="$(hostname -s)" -v json="$JSON" -f "$TMP/rendu.awk" > "$TMP/registre"
 
