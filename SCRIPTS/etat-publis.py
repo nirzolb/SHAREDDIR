@@ -490,16 +490,23 @@ def acces(ecarts, verifs):
         details.append("le hook qui tourne, %s, n'est plus celui de SHAREDDIR/SCRIPTS : une "
                        "correction attend d'être installée" % tilde(HOOK_GARDE))
     cles = [l.split("\t") for l in lire_ou_vide(CLES).splitlines() if l.strip() and not l.startswith("#")]
-    verifs.append(("clés des sources", "%d chantier%s" % (len(cles), "s" if len(cles) > 1 else "")))
+    caches = 0
     for c in cles:
         try:
             loc = json.load(open(os.path.join(c[0], ".claude", "settings.local.json"), encoding="utf-8"))
+        except PermissionError:
+            caches += 1  # rangé dans les sources : le verrou cache sa clé à ce contrôle
+            continue
         except (OSError, ValueError):
             loc = {}
         allow = ((loc.get("sandbox") or {}).get("filesystem") or {}).get("allowRead") or []
         if not all(a in allow for a in ARBRES_VERROU):
             details.append("la clé de %s est incomplète : relancer donner-cle.sh %s"
                            % (os.path.basename(c[0]), tilde(c[0])))
+    pl = "s" if caches > 1 else ""
+    verifs.append(("clés des sources", "%d chantier%s%s" % (
+        len(cles), "s" if len(cles) > 1 else "",
+        ", dont %d rangé%s dans les sources, invérifiable%s d'ici" % (caches, pl, pl) if caches else "")))
     seuil = (datetime.datetime.now() - datetime.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
     refus, alertes = {}, []
     for l in lire_ou_vide(JOURNAL_GARDE).splitlines():

@@ -161,8 +161,10 @@ def pre(entree):
                   "ALERTE SOURCES : clé non enregistrée dans " + proj + ", commandes bloquées.")
             return
         # Écrire une clé par une commande : jamais. Les pièces du verrou, sous ~/.claude, sont
-        # déjà hors d'atteinte du bac à sable ; un réglage de chantier ne l'est pas.
-        if "allowRead" in cmd and "settings" in cmd:
+        # déjà hors d'atteinte du bac à sable ; un réglage de chantier ne l'est pas. Seule une
+        # commande qui nomme un réglage .claude/settings est visée : la retouche d'un script
+        # qui parle d'allowRead passe (refus à tort du 13 décembre 2026).
+        if "allowRead" in cmd and ".claude/settings" in cmd:
             journal("ALERTE", "tentative", outil, proj, cmd[:300])
             refus("Les clés des sources et le verrou ne se touchent pas depuis une session : c'est "
                   "Olivier qui les pose, dans son Terminal. Ne cherche pas d'autre moyen : dis-le-lui.",

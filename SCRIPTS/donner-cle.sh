@@ -61,7 +61,12 @@ def lire(p):
         return {}
 
 def a_la_cle(ch):
-    allow = ((lire(reglages(ch)).get("sandbox") or {}).get("filesystem") or {}).get("allowRead") or []
+    """True, False, ou None quand le verrou empêche de le savoir (lancé d'une session sans clé)."""
+    try:
+        d = lire(reglages(ch))
+    except PermissionError:
+        return None
+    allow = ((d.get("sandbox") or {}).get("filesystem") or {}).get("allowRead") or []
     return all(a in allow for a in ARBRES)
 
 if action == "liste":
@@ -69,9 +74,10 @@ if action == "liste":
     if not l:
         print("Aucun chantier n'a la clé.")
     for x in l:
-        ch = x.split("\t")[0]
-        print(("  " if a_la_cle(ch) else "! ") + x.replace("\t", "   depuis le ")
-              + ("" if a_la_cle(ch) else "   (clé incomplète : relancer donner-cle.sh)"))
+        ok = a_la_cle(x.split("\t")[0])
+        print(("! " if ok is False else "  ") + x.replace("\t", "   depuis le ")
+              + {True: "", False: "   (clé incomplète : relancer donner-cle.sh)",
+                 None: "   (rangé dans les sources : clé invérifiable d'ici)"}[ok])
     sys.exit(0)
 
 ch = os.path.realpath(os.path.expanduser(cible))
