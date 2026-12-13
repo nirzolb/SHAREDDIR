@@ -11,6 +11,10 @@ Fais, dans l'ordre :
    résumé de conversation. Si un raisonnement ou un échange mérite d'être gardé tel quel,
    mets-le dans `passations/AAAA-MM-JJ-sujet.md` et cite ce fichier dans l'entrée.
    Termine l'entrée par `Base : <sha court du commit noté à l'étape 2>`.
+   Si `git remote` ne rend rien, le chantier n'a aucune copie hors de ce disque : tant que
+   `CHANTIER.md` ne porte pas la décision d'Olivier (`- Copie distante : aucune, voulu`),
+   l'entrée lui pose sous « Questions pour Olivier » la question « Créer la copie privée de
+   ce chantier sur GitHub ? » ; si elle la porte, n'en parle pas.
 4. Si une sortie, une commande ou un piège a changé pendant la session, mets à jour
    `=LISEZ-MOI-SUR-CE-CHANTIER.md`. S'il lui reste des trous `__A_REMPLIR__`, dis-le dans
    l'entrée plutôt que de les laisser en silence. Si le sujet du chantier a changé, mets à
@@ -21,4 +25,5 @@ Fais, dans l'ordre :
    courte. L'arbre doit rester sans rien en attente de ta part : c'est ce qui permet au
    suivant, Olivier ou un autre assistant, de s'y installer.
 6. `git push` de la branche courante (`git push -u origin <branche>` la première fois).
+   Sans dépôt distant, pas de push : l'entrée en a déjà dit ce qu'il fallait (étape 3).
 7. Termine par la sortie de `make sha`.

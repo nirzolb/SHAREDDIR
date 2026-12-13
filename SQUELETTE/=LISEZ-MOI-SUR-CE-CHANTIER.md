@@ -13,6 +13,11 @@ Dépôt privé `__NOM__`. Son emplacement n'est pas écrit ici : il deviendrait 
 déplacement. Le registre des chantiers dit où il est rangé, rien dans le dépôt n'en dépend,
 et il se déplace par `lib/SHAREDDIR/SCRIPTS/deplacer-chantier.sh`.
 
+Copie hors de ce disque : __A_REMPLIR : l'adresse du dépôt privé sur GitHub
+(`git remote get-url origin`), ou « aucune, voulu » avec la date de ma décision__. Elle ne
+reçoit que ce que git suit : les PDF compilés et les fichiers ignorés n'y sont pas, la
+sauvegarde du disque reste nécessaire.
+
 On y travaille __A_REMPLIR : de quoi il s'agit, en une phrase__. Le dépôt est la source de
 vérité : tout part d'ici.
 

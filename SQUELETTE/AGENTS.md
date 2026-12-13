@@ -61,11 +61,22 @@ main.
   chantier est libre. Puis `git fetch`, pour voir ce qui a été poussé d'une autre machine,
   `make qui` si plusieurs branches vivent, `make deps` si `lib/` manque. Résumer à Olivier
   où en est le chantier, proposer la suite, attendre son accord. Rien ne se modifie avant.
+- **Copie hors de ce disque.** Si le hook avertit que le chantier n'a aucun dépôt distant,
+  tu le dis à Olivier en premier et tu lui poses la question, une fois : créer la copie
+  privée sur GitHub, oui ou non ? Oui : la commande que donne le hook, lancée par toi si ta
+  session joint GitHub, sinon donnée à Olivier à taper ; puis l'adresse du dépôt dans
+  `=LISEZ-MOI-SUR-CE-CHANTIER.md`. Non : « aucune, voulu » et la date dans
+  `=LISEZ-MOI-SUR-CE-CHANTIER.md`, et dans `CHANTIER.md` la ligne
+  `- Copie distante : aucune, voulu (AAAA-MM-JJ)`, qui fait taire l'avertissement. Pas de
+  réponse : la question va dans l'entrée de passation, jamais en remarque de routine.
 - **Fin**, ou avant qu'Olivier change de surface ou d'assistant. `make` doit passer. Une
   entrée à la fin de `NOTES.md`, `## AAAA-MM-JJ HHhMM (surface)`, avec quatre rubriques,
   Fait, Décidé, À faire, Questions pour Olivier, terminée par `Base : <sha court>`. Commit
   des seuls fichiers que tu as modifiés, puis `git push` de ta branche. L'arbre reste sans
-  rien en attente : c'est ce qui permet au suivant de s'y installer.
+  rien en attente : c'est ce qui permet au suivant de s'y installer. Sans dépôt distant, pas
+  de push : tant qu'Olivier n'a pas décidé, l'entrée lui pose la question sous « Questions
+  pour Olivier », comme une question (« Créer la copie privée de ce chantier sur GitHub ? ») ;
+  s'il a décidé qu'il n'y en aurait pas, on n'en parle plus.
 - Dans tout échange sur ce chantier, citer le commit courant (`make sha`).
 
 ## Commandes
