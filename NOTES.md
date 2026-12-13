@@ -717,3 +717,25 @@ esprit, garde ses règles. Toujours en attente : le portage de l'entrée de 04h5
   Un chantier de gestion se range dans l'annuaire, sans `--projet`, sauf si je dis où. »
 
 Base : 24e2821
+
+## 2026-12-13 13h31 (code)
+**Fait.**
+- Poussé, sur l'accord d'Olivier, les trois commits du type `gestion` (9ad7458, 24e2821,
+  5d4107c).
+- Le premier chantier de ce type a sa copie privée sur GitHub, créée par Olivier depuis son
+  terminal ; `make sha` y répond « Commits non poussés : 0 ».
+- `CLAUDE-PERSO.md` (90e169b, au nom d'Olivier, modifié de sa main) : le type `gestion`
+  dans la règle « Ouvrir un chantier », et un chantier de gestion se range dans l'annuaire,
+  sans `--projet`, sauf indication. La question de l'entrée de 12h26 est réglée.
+
+**Décidé (Olivier).** 90e169b n'est pas poussé : une autre session Claude Code travaille
+ici, avec deux commits non poussés (d3dc438 et c0a51c1, `SCRIPTS/etat-publis.py`). Le push
+des trois revient à sa passation, après relecture de son diff.
+
+**À faire.** Pousser 90e169b avec les deux commits d'`etat-publis.py`, à la passation de
+l'autre session. Rien à porter aux chantiers ouverts pour le type `gestion` (entrée de
+12h26). Toujours en attente : le portage de l'entrée de 04h56.
+
+**Questions pour Olivier.** Aucune.
+
+Base : 90e169b
