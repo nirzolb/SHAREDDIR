@@ -114,7 +114,10 @@ sha:
 	@printf 'Commit   : %s\n' "$$(git log -1 --format='%h  %ad  %an  %s' --date=short 2>/dev/null || echo 'aucun commit')"
 	@printf 'Branche  : %s\n' "$$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
 	@if [ -n "$$(git status --porcelain 2>/dev/null)" ]; then echo "Modifications non commitées :"; git status --short; else echo "Arbre propre."; fi
-	@n=$$(git rev-list --count @{u}..HEAD 2>/dev/null) && echo "Commits non poussés : $$n" || echo "Commits non poussés : ? (pas de branche distante)"
+	@# Deux cas à ne pas confondre : aucune copie hors de ce disque, ou une branche sans suivi.
+	@if [ -z "$$(git remote 2>/dev/null)" ]; then echo "Commits non poussés : tous, aucun dépôt distant (ce chantier n'existe que sur ce disque)"; \
+	elif n=$$(git rev-list --count @{u}..HEAD 2>/dev/null); then echo "Commits non poussés : $$n"; \
+	else b=$$(git rev-parse --abbrev-ref HEAD 2>/dev/null); echo "Commits non poussés : ? (la branche $$b n'a pas de suivi : git push -u origin $$b)"; fi
 
 # ---------- qui travaille ici, et où est la version la plus avancée ? ----------
 # Le chantier se travaille dans un seul répertoire, à tour de rôle entre assistants : qui a
