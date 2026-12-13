@@ -30,6 +30,9 @@ Les contrôles :
 - ECART COPIE DIFFUSABLE : la copie diffusable du catalogue, ~/archives=-OK-CARE/DIFFUSABLE,
   pas remise au niveau depuis plus de deux jours, ou en retard sur le catalogue quand celui-ci
   est lisible.
+- ECART ACCES : le verrou des sources des papiers et exposés (installer-verrou.sh) n'est pas
+  posé, ou son hook n'est plus celui de SHAREDDIR ; une clé incomplète ; et, sur les dernières
+  24 heures, les refus et les alertes que le hook de garde a notés dans son journal.
 - FAIT EN ATTENTE : une note déposée dans la boîte du CV, ~/00-CHANTIERS-CARE/=BOITES/
   CURRICULUM-VITAE=, par un chantier qui a appris un fait pour le CV, et pas encore rangée
   dans son sous-dossier traites/. Un nom qui commence par « . » ou « = » n'est pas une note.
@@ -72,6 +75,14 @@ MATHPIX = "MATH-PIXS-DE-PDFS"
 SHARED = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_PUBLIC = os.path.join(SHARED, "BIBDESKDIR", "LATEX-PUBLIS", TEX + ".zip")
 ANNUAIRE = os.path.join(H, "00-CHANTIERS-CARE")
+# Le verrou des sources ; GARDE_* et VERROU_* ne servent qu'aux essais, comme dans ses scripts.
+REGLAGES = os.environ.get("VERROU_REGLAGES") or os.path.join(H, ".claude", "settings.json")
+HOOK_GARDE = os.path.join(os.environ.get("VERROU_HOOKS") or os.path.join(H, ".claude", "hooks"),
+                          "garde-sources.py")
+CLES = os.environ.get("GARDE_CLES") or os.path.join(H, ".claude", "cles-sources.txt")
+JOURNAL_GARDE = os.environ.get("GARDE_JOURNAL") or os.path.join(H, ".claude", "garde-sources.log")
+_A = os.environ.get("GARDE_ARCHIVES") or "~/archives=-OK-CARE"
+ARBRES_VERROU = [_A + "/Papers=", _A + "/Exposes="]
 
 CHANTIER_CV = "le chantier du CV, ~/CURRICULUM-VITAE="
 CHANTIER_WEB = "le chantier CARE-CHANTIER-PAGE-WEB"
@@ -450,7 +461,87 @@ def copie_diffusable(ecarts, verifs):
             "type": "ECART COPIE DIFFUSABLE",
             "chantier": "toi, dans ton Terminal : la copie se fait hors de Claude",
             "demande": "Lancer ~/public_raw/SHAREDDIR/SCRIPTS/copie-diffusable.sh, et si la tâche du "
-                       "matin ne tourne plus, la réinstaller par installer-copie-diffusable.sh.",
+                       "matin ne tourne plus, la réinstaller par installer-taches-mac.sh.",
+            "details": details})
+
+
+def lire_ou_vide(p):
+    try:
+        return lire(p)
+    except OSError:
+        return ""
+
+
+def acces(ecarts, verifs):
+    details = []
+    try:
+        d = json.load(open(REGLAGES, encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    deny = ((d.get("sandbox") or {}).get("filesystem") or {}).get("denyRead") or []
+    hooks = [x.get("command", "") for e in (d.get("hooks") or {}).get("PreToolUse", [])
+             for x in e.get("hooks", [])]
+    pose = all(a in deny for a in ARBRES_VERROU) and any("garde-sources.py" in h for h in hooks)
+    verifs.append(("verrou des sources", "posé" if pose else "PAS POSÉ"))
+    if not pose:
+        details.append("le verrou n'est pas posé dans %s : les sessions lisent les sources des "
+                       "papiers et exposés sans clé" % tilde(REGLAGES))
+    elif lire_ou_vide(HOOK_GARDE) != lire_ou_vide(os.path.join(SHARED, "SCRIPTS", "garde-sources.py")):
+        details.append("le hook qui tourne, %s, n'est plus celui de SHAREDDIR/SCRIPTS : une "
+                       "correction attend d'être installée" % tilde(HOOK_GARDE))
+    cles = [l.split("\t") for l in lire_ou_vide(CLES).splitlines() if l.strip() and not l.startswith("#")]
+    verifs.append(("clés des sources", "%d chantier%s" % (len(cles), "s" if len(cles) > 1 else "")))
+    for c in cles:
+        try:
+            loc = json.load(open(os.path.join(c[0], ".claude", "settings.local.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            loc = {}
+        allow = ((loc.get("sandbox") or {}).get("filesystem") or {}).get("allowRead") or []
+        if not all(a in allow for a in ARBRES_VERROU):
+            details.append("la clé de %s est incomplète : relancer donner-cle.sh %s"
+                           % (os.path.basename(c[0]), tilde(c[0])))
+    seuil = (datetime.datetime.now() - datetime.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    refus, alertes = {}, []
+    for l in lire_ou_vide(JOURNAL_GARDE).splitlines():
+        ch = l.split("\t")
+        if len(ch) < 4 or ch[0] < seuil:
+            continue
+        if ch[1] == "REFUS":
+            refus[ch[3]] = refus.get(ch[3], 0) + 1
+        elif ch[1] in ("ALERTE", "ERREUR-HOOK"):
+            alertes.append(ch)
+    verifs.append(("journal du verrou, 24 h", "%d refus, %d alerte%s" % (
+        sum(refus.values()), len(alertes), "s" if len(alertes) > 1 else "")))
+    for proj, n in sorted(refus.items()):
+        details.append("%d lecture%s des sources refusée%s dans %s, qui n'a pas la clé"
+                       % (n, "s" if n > 1 else "", "s" if n > 1 else "", tilde(proj)))
+    forgees = set()
+    for ch in alertes[:10]:
+        if ch[1] == "ERREUR-HOOK":
+            details.append("le %s, le hook de garde a eu une erreur (il laisse alors passer) : %s"
+                           % (ch[0], " ".join(ch[2:])[:200]))
+        elif ch[2] == "cle-non-enregistree":
+            proj = ch[4] if len(ch) > 4 else "?"
+            if proj in forgees:
+                continue
+            forgees.add(proj)
+            details.append("le %s, une clé que tu n'as pas donnée, dans %s ; ses commandes sont "
+                           "bloquées. Pour la retirer : donner-cle.sh --retirer %s"
+                           % (ch[0], tilde(proj), tilde(proj)))
+        else:
+            details.append("le %s, dans %s, une session a voulu toucher aux clés ou au verrou "
+                           "(ou seulement les lire) : %s" % (ch[0], tilde(ch[4] if len(ch) > 4 else "?"),
+                                                            " ".join(ch[5:])[:200]))
+    if len(alertes) > 10:
+        details.append("et %d autres alertes, dans %s" % (len(alertes) - 10, tilde(JOURNAL_GARDE)))
+    if details:
+        ecarts.append({
+            "type": "ECART ACCES",
+            "chantier": "toi, dans ton Terminal : les clés et le verrou ne se posent pas depuis une session",
+            "demande": "Un refus : le chantier a voulu lire les sources sans clé ; s'il en a besoin, "
+                       "~/public_raw/SHAREDDIR/SCRIPTS/donner-cle.sh CHEMIN-DU-CHANTIER, sinon rien. "
+                       "Une alerte : regarder ce que faisait la session. Verrou absent ou hook pas à "
+                       "jour : ~/public_raw/SHAREDDIR/SCRIPTS/installer-verrou.sh.",
             "details": details})
 
 
@@ -564,6 +655,7 @@ def main(argv):
     elif idhal:
         verifs.append(("HAL et ORCID", "non vérifiés (--sans-reseau)"))
     copie_diffusable(ecarts, verifs)
+    acces(ecarts, verifs)
     boite(ecarts, verifs)
 
     aujourdhui = datetime.date.today()

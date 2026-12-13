@@ -13,7 +13,7 @@
 # CAT-DE-TEX-QUASI-PUBLIES, ni le reste de Papers=, ni les PDF des exposés n'y entrent
 # (décision d'Olivier, 13 décembre 2026). Un fichier retiré du catalogue l'est aussi de la copie.
 # Il tourne chaque matin de lui-même, hors de Claude, par une tâche du Mac qu'installe
-# installer-copie-diffusable.sh ; on peut aussi le lancer à la main après un dépôt. Le contrôle
+# installer-taches-mac.sh ; on peut aussi le lancer à la main après un dépôt. Le contrôle
 # du matin, etat-publis.py, lit la copie quand elle existe, et signale qu'elle n'a pas été
 # remise au niveau depuis plus de deux jours.
 set -euo pipefail

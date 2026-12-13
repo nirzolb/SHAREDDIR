@@ -48,6 +48,11 @@
 #   --parent NOM    chantier dont celui-ci est né, écrit dans sa fiche CHANTIER.md ; défaut :
 #                   le chantier où se trouve le répertoire courant, s'il y en a un
 #   --sans-parent   ne pas déduire de parent : le chantier est une racine
+#   --cle           donne au chantier la clé des sources des papiers et exposés,
+#                   ~/archives=-OK-CARE/Papers= et Exposes=, que le verrou ferme aux sessions
+#                   (donner-cle.sh). Seulement depuis le terminal d'Olivier : lancé par un
+#                   assistant, le script dit quoi taper. Indispensable à un chantier rangé
+#                   dans ces archives : sans clé, aucune session n'y lit ses propres fichiers
 #   --no-git        ne pas initialiser git (pour un essai)
 #   --no-make       ne pas lancer make deps / make à la fin
 #
@@ -65,7 +70,7 @@ TYPE=$1; NOM=$2; shift 2
 ANNUAIRE="${CHANTIERS_DIR:-/Users/bournez/00-CHANTIERS-CARE}"
 BASE="$ANNUAIRE"
 GITHUB=1; DOGIT=1; DOMAKE=1; DEST=""; CLASSE=lipics; DOC=""; PARENT=""; SANSPARENT=0; LIEN=1
-PROJET=""; DIRDONNE=0
+PROJET=""; DIRDONNE=0; CLE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --github)  ;;      # l'ancienne option : la copie est désormais le défaut
@@ -80,6 +85,7 @@ while [ $# -gt 0 ]; do
     --sans-parent) SANSPARENT=1 ;;
     --no-git)  DOGIT=0 ;;
     --no-make) DOMAKE=0 ;;
+    --cle)     CLE=1 ;;
     *) echo "option inconnue : $1"; usage ;;
   esac
   shift
@@ -339,4 +345,28 @@ if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 0 ]; then
   echo "    cd \"$CH\" && gh repo create $NOM --private --source=. --remote=origin --push"
   echo "D'ici là, le hook de début de session le rappelle à chaque session, jusqu'à ce que la"
   echo "décision soit écrite dans CHANTIER.md : - Copie distante : aucune, voulu (date)"
+fi
+
+# La clé des sources des papiers et exposés (donner-cle.sh) : donnée ici sur --cle quand le
+# script tourne dans le terminal d'Olivier ; sinon, la ligne à taper. [13 décembre 2026]
+CHR=$(cd "$CH" && pwd -P)
+case "$CHR/" in
+  "$HOME/archives=-OK-CARE/Papers=/"*|"$HOME/archives=-OK-CARE/Exposes=/"*) DANS_VERROU=1 ;;
+  *) DANS_VERROU=0 ;;
+esac
+echo
+if [ "$CLE" = 1 ] && "$SD/SCRIPTS/donner-cle.sh" "$CH" > /dev/null 2>&1; then
+  echo "Clé des sources donnée : ce chantier lit ~/archives=-OK-CARE/Papers= et Exposes=."
+elif [ "$CLE" = 1 ] || [ "$DANS_VERROU" = 1 ]; then
+  if [ "$DANS_VERROU" = 1 ] && [ "$CLE" = 0 ]; then
+    echo "ATTENTION : ce chantier est rangé dans les sources verrouillées des papiers et exposés ;"
+    echo "sans la clé, aucune session n'y lira ses propres fichiers."
+  else
+    echo "ATTENTION : la clé des sources n'a pas pu être donnée d'ici (une session d'assistant ne le peut pas)."
+  fi
+  echo "À taper dans ton terminal :"
+  echo "    $SD/SCRIPTS/donner-cle.sh \"$CH\""
+else
+  echo "Sources des papiers et exposés : fermées à ce chantier. S'il doit les lire, à taper dans ton"
+  echo "terminal : $SD/SCRIPTS/donner-cle.sh \"$CH\""
 fi

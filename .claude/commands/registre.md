@@ -3,8 +3,14 @@ description: Régénère le registre des chantiers et le recopie dans la base No
 ---
 Mise à jour du registre des chantiers et de sa vitrine Notion. Consigne éventuelle : $ARGUMENTS
 
-1. Lance `SCRIPTS/etat-chantiers.sh --fetch` ; sans `--fetch` si le réseau manque, et dis-le.
-   Il écrit `CHANTIERS.md` et `CHANTIERS.json` sous `~/00-CHANTIERS-CARE`, hors de ce dépôt.
+1. Le registre, `CHANTIERS.md` et `CHANTIERS.json` sous `~/00-CHANTIERS-CARE`, hors de ce
+   dépôt, est refait chaque matin à 7 h 20 par une tâche du Mac, `fr.care.registre-chantiers`
+   (`SCRIPTS/etat-chantiers.sh --fetch`, posée par `installer-taches-mac.sh`) : hors de Claude,
+   elle seule lit les chantiers rangés dans les sources verrouillées. Ne lance pas
+   `etat-chantiers.sh` toi-même : sous le verrou, ces chantiers n'y seraient pas, et la recopie
+   les dirait disparus. Si `engendre` n'est pas d'aujourd'hui, ou si Olivier veut un relevé
+   frais, demande-lui de taper, dans son terminal ou ici précédé de `!` :
+   `launchctl kickstart gui/$(id -u)/fr.care.registre-chantiers`, puis relis.
 2. Lis `CHANTIERS.json`. C'est la seule source de la recopie : ne rien déduire d'ailleurs.
 3. Dans Notion, la base « Chantiers » est sous « Suivi de projets ». Lis ses lignes puis,
    pour chaque chantier du JSON, mets à jour la ligne dont le titre est son `nom`, ou
