@@ -739,3 +739,49 @@ l'autre session. Rien à porter aux chantiers ouverts pour le type `gestion` (en
 **Questions pour Olivier.** Aucune.
 
 Base : 90e169b
+
+## 2026-12-13 16h19 (code)
+**Fait.**
+- Contrôle de la chaîne des publications, `SCRIPTS/etat-publis.py` (d3dc438, c0a51c1,
+  af72d94) : HAL, ORCID, exceptions, boîte du CV, un mail par écart.
+- Copie diffusable du catalogue des papiers acceptés (a9dc0c7), dans
+  `~/archives=-OK-CARE/DIFFUSABLE`. Deux tâches du Mac, posées par Olivier
+  (`installer-taches-mac.sh`) : le registre des chantiers à 7h20, la copie à 7h30. La tâche
+  planifiée qui recopie le registre dans Notion ne relance plus `etat-chantiers.sh`.
+- Verrou des sources des papiers et exposés (2cef35a, 1782e2a, 91d82b6) : fermées à Claude
+  Code (bac à sable et hook global `garde-sources.py`) et à Codex (profil de permissions de
+  `~/.codex/config.toml`), sauf aux chantiers qui ont la clé (`donner-cle.sh`). Posé par
+  Olivier ; essai préalable de Codex concluant ; vérifié par Olivier dans l'application
+  ChatGPT : refus dans un chantier sans clé, lecture dans un chantier à clé. Le mail du
+  matin (ECART ACCES) suit le verrou, les clés et le journal des refus.
+- Six clés données, pour Claude Code et pour Codex (`donner-cle.sh --liste`) ; dans chacun
+  de ces chantiers, un commit « Clé des sources pour Codex » au nom d'Olivier, non poussé.
+  `nouveau-chantier.sh --cle` donne la clé à l'ouverture.
+- Incident, 15h29 : un essai de `installer-verrou.sh`, lancé depuis ce dépôt dans le bac à
+  sable de la session, a vidé SHAREDDIR (mktemp en échec : le dossier d'essai est devenu le
+  dépôt, effacé en sortie). Restauré par Olivier depuis l'instantané Time Machine local de
+  14h43. Le commit suivant, caa3bb4, refait en 1782e2a (hook identique à celui installé) ;
+  le travail sur Codex rejoué depuis le journal de la session. Défaut corrigé, règle dans
+  `AGENTS.md` et dans `CLAUDE-PERSO.md`.
+- Au nom d'Olivier : la copie de `perso.bib` (f51c100) et `CLAUDE-PERSO.md`, modifié de sa
+  main (615e0df) : le verrou des sources, et les essais qui effacent.
+
+**Décidé (Olivier).** Une clé de plus que prévu, pour un exposé. Codex travaillera aussi
+dans des chantiers à clé : d'où les clés de Codex. La tâche Notion change comme ci-dessus.
+
+**À faire.**
+- Rien à porter aux chantiers ouverts : les scripts modifiés leur arrivent par le lien
+  `lib/SHAREDDIR`, et le SQUELETTE n'a pas changé.
+- Les commits de clé des six chantiers partent avec leur passation.
+- Codex ne lit la clé que dans un chantier de confiance : à accepter à la première
+  ouverture dans Codex, pour les cinq chantiers à clé qui ne le sont pas encore.
+- Toujours en attente : le portage de l'entrée de 04h56.
+
+**Questions pour Olivier.**
+- Chaque papier accepté doit-il avoir un champ `pdf` ?
+- Décisions en attente : VEILLE et les fichiers orphelins du dépôt ; la table des domaines
+  et le chantier PILOTAGE ; les quatre éléments HAL en attente dans le chantier du CV ; le
+  rattrapage du CV (`./scripthdrweb`, sur ton accord) et la republication de `perso.bib`
+  sur le wiki.
+
+Base : 615e0df
