@@ -2,7 +2,7 @@
 
 Deux modes. **Brouillon** : document jetable, produit dans le chat, avec les modèles de
 SHAREDDIR. **Chantier** : document qui vit dans un dépôt git privé sous
-`/Users/bournez/00-CHANTIERS-CARE/NOM`, travaillé à deux (Olivier et Claude) dans Claude
+`/Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-NOM`, travaillé à deux (Olivier et Claude) dans Claude
 Code, parfois depuis le chat, et publié de temps en temps vers un répertoire *finalisé*
 que des tiers peuvent voir. Le dépôt est la seule source de vérité. Un chantier peut aussi
 être rangé ailleurs, avec les autres documents du projet qu'il sert : voir « Ranger un
@@ -78,11 +78,12 @@ le script écrit ce parent dans la fiche `CHANTIER.md` du nouveau. `--parent NOM
 désigner un autre, `--sans-parent` pour une racine.
 
 Depuis un brouillon du chat : dire « on ouvre un chantier ». Claude demande le nom, le type
-si besoin et l'éventuel répertoire finalisé, livre `NOM.tar.gz` et rappelle les commandes :
+si besoin et l'éventuel répertoire finalisé, livre `CARE-CHANTIER-NOM.tar.gz` et rappelle
+les commandes :
 
 ```
-cd /Users/bournez/00-CHANTIERS-CARE && tar xzf ~/Downloads/NOM.tar.gz && cd NOM
-gh repo create NOM --private --source=. --remote=origin --push
+cd /Users/bournez/00-CHANTIERS-CARE && tar xzf ~/Downloads/CARE-CHANTIER-NOM.tar.gz && cd CARE-CHANTIER-NOM
+gh repo create CARE-CHANTIER-NOM --private --source=. --remote=origin --push
 make && claude
 ```
 
@@ -261,7 +262,7 @@ même état, rien à synchroniser.
 | `gh` refuse | `gh auth login` (une fois ; code affiché dans le terminal, à saisir sur github.com) |
 | `nouveau-chantier.sh` finit par « ATTENTION : la copie privée sur GitHub n'a pas été faite » | taper la ligne qu'il donne, depuis ton terminal ; si `gh` refuse, `gh auth login` d'abord |
 | le hook avertit « ce chantier a perdu le lien avec sa copie » ; `make sha` dit « le lien avec la copie distante est perdu » | taper la commande `git remote add ... && git push -u ...` qu'il donne : elle renoue sans forcer. Pas de `gh repo create`, qui échoue, le nom étant pris |
-| `git push` : aucun dépôt distant ; le hook avertit « aucune copie hors de ce disque » | `gh repo create NOM --private --source=. --remote=origin --push` ; si Olivier n'en veut pas, `- Copie distante : aucune, voulu (AAAA-MM-JJ)` dans `CHANTIER.md` |
+| `git push` : aucun dépôt distant ; le hook avertit « aucune copie hors de ce disque » | `gh repo create CARE-CHANTIER-NOM --private --source=. --remote=origin --push`, que le hook donne avec le bon nom ; si Olivier n'en veut pas, `- Copie distante : aucune, voulu (AAAA-MM-JJ)` dans `CHANTIER.md` |
 | `claude` demande un code par mail | connecter d'abord le navigateur à claude.ai, puis `claude auth login` |
 | Claude Code laisse un fichier « A » non commité | c'est le tien (ajouté par toi) : `git commit` depuis ton terminal, à ton nom |
 | Le chat parle d'une vieille version | comparer les commits (`make sha`), Sync now, ou passer par Remote Control |

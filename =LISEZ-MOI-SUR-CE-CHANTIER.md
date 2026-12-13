@@ -67,7 +67,7 @@ Chantiers ouverts à ce jour : `CARE-CHANTIER-INF412`, `CARE-CHANTIER-STACS2027-
 
 ```bash
 /Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article NOM
-cd /Users/bournez/00-CHANTIERS-CARE/NOM && claude
+cd /Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-NOM && claude
 ```
 
 ## Les commandes
