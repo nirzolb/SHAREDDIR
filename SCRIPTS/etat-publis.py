@@ -33,9 +33,13 @@ Les contrôles :
 - ECART ACCES : le verrou des sources des papiers et exposés (installer-verrou.sh) n'est pas
   posé, ou son hook n'est plus celui de SHAREDDIR ; une clé incomplète ; et, sur les dernières
   24 heures, les refus et les alertes que le hook de garde a notés dans son journal.
-- FAIT EN ATTENTE : une note déposée dans la boîte du CV, ~/00-CHANTIERS-CARE/=BOITES/
-  CURRICULUM-VITAE=, par un chantier qui a appris un fait pour le CV, et pas encore rangée
-  dans son sous-dossier traites/. Un nom qui commence par « . » ou « = » n'est pas une note.
+- FAIT EN ATTENTE, DEMANDE EN ATTENTE : une note déposée dans une boîte de chantier,
+  ~/00-CHANTIERS-CARE/=BOITES/<chantier>/, et pas encore rangée dans son sous-dossier
+  traites/ ; FAIT EN ATTENTE pour la boîte du CV, qui reçoit les faits pour le CV, DEMANDE EN
+  ATTENTE pour les autres. Un nom qui commence par « . » ou « = » n'est pas une note.
+- TRAITÉ : une note rangée dans le traites/ d'une boîte depuis le contrôle précédent. Ce
+  n'est pas un écart : le mail, qui recopie sa ligne « Traité le », ne vient qu'une fois.
+  ECARTS.json garde les notes déjà annoncées.
 
 Ce que seul Olivier peut dire, qu'un papier n'aura pas de .tex ou n'ira pas sur HAL, et
 pourquoi, est écrit dans le chantier du CV, exceptions-publis.tsv : ces papiers ne sont
@@ -62,7 +66,7 @@ EXTRAITS = os.path.join(H, "bibliographie", "BIBFILES-GENERATED-BY-SCRIPTS")
 CV = os.path.join(H, "CURRICULUM-VITAE=")
 CV_PDF = [os.path.join(CV, "CV-DEVELOPPE="), os.path.join(CV, "CV-COMMENTE=")]
 EXCEPTIONS = os.path.join(CV, "exceptions-publis.tsv")
-BOITE_CV = os.path.join(H, "00-CHANTIERS-CARE", "=BOITES", "CURRICULUM-VITAE=")
+BOITE_CV = "CURRICULUM-VITAE="   # le nom de la boîte du CV, dans ANNUAIRE/=BOITES
 API_HAL = "https://api.archives-ouvertes.fr"
 API_ORCID = "https://pub.orcid.org/v3.0"
 URL_WEB = "https://www.lix.polytechnique.fr/~bournez/uploads/Main/perso.bib"
@@ -414,22 +418,76 @@ def papiers(ecarts, verifs, depuis, exc):
             "details": details})
 
 
-def boite(ecarts, verifs):
-    if not os.path.isdir(BOITE_CV):
-        verifs.append(("boîte du CV", "pas encore ouverte"))
-        return
-    # « . » et « = » en tête : fichiers du système et mode d'emploi, pas des notes.
-    notes = sorted(f for f in os.listdir(BOITE_CV)
-                   if f[:1] not in (".", "=") and os.path.isfile(os.path.join(BOITE_CV, f)))
-    verifs.append(("boîte du CV", "%d note%s en attente" % (len(notes), "s" if len(notes) > 1 else "")))
-    if notes:
-        ecarts.append({
-            "type": "FAIT EN ATTENTE",
-            "chantier": CHANTIER_CV,
-            "demande": "« Traite la boîte du CV » : reporter chaque fait dans le CV ou dans "
-                       "perso.bib, puis ranger la note dans traites/.",
-            "details": ["%s, déposée le %s" % (f, datetime.datetime.fromtimestamp(
-                os.path.getmtime(os.path.join(BOITE_CV, f))).strftime("%d/%m/%Y")) for f in notes]})
+def notes_de(d):
+    """Les notes d'un dossier : « . » et « = » en tête sont des fichiers du système et des
+    modes d'emploi, pas des notes."""
+    try:
+        return sorted(f for f in os.listdir(d) if f[:1] not in (".", "=") and os.path.isfile(os.path.join(d, f)))
+    except OSError:
+        return []
+
+
+def titre_et_traite(p):
+    """Le titre d'une note (sa ligne « # ») et ses lignes « Traité le »."""
+    try:
+        lignes = [l.strip() for l in open(p, encoding="utf-8")]
+    except (OSError, UnicodeDecodeError):
+        return "", []
+    titre = next((l[2:].strip() for l in lignes if l.startswith("# ")), "")
+    return titre, [l.lstrip("- ").strip() for l in lignes if l.lstrip("- ").startswith("Traité le")]
+
+
+def boites(ecarts, verifs, deja):
+    """Les notes en attente de chaque boîte, et les notes traitées depuis le contrôle
+    précédent ; DEJA, les notes traitées déjà annoncées. Rend toutes les notes traitées."""
+    racine = os.environ.get("CARE_BOITES") or os.path.join(ANNUAIRE, "=BOITES")  # CARE_BOITES : essais
+    if not os.path.isdir(racine):
+        verifs.append(("boîtes des chantiers", "pas encore ouvertes"))
+        return set()
+    try:
+        registre = {os.path.basename(os.path.realpath(os.path.expanduser(c.get("chemin", "")))): c["chemin"]
+                    for c in json.load(open(os.path.join(ANNUAIRE, "CHANTIERS.json")))["chantiers"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        registre = {}
+    noms = sorted(b for b in os.listdir(racine) if b[:1] not in (".", "=") and os.path.isdir(os.path.join(racine, b)))
+    traitees, attente = set(), 0
+    for b in noms:
+        d = os.path.join(racine, b)
+        qui = CHANTIER_CV if b == BOITE_CV else "le chantier %s%s" % (
+            b, ", " + tilde(os.path.expanduser(registre[b])) if b in registre else "")
+        notes = notes_de(d)
+        attente += len(notes)
+        if notes:
+            ecarts.append({
+                "type": "FAIT EN ATTENTE" if b == BOITE_CV else "DEMANDE EN ATTENTE pour %s" % b,
+                "chantier": qui,
+                "demande": ("« Traite la boîte du CV » : reporter chaque fait dans le CV ou dans "
+                            "perso.bib, puis ranger la note dans traites/." if b == BOITE_CV else
+                            "« Traite ta boîte » : faire ce que demande chaque note, ajouter à sa fin "
+                            "une ligne « Traité le AAAA-MM-JJ : » avec ce qui a été fait, puis la ranger "
+                            "dans traites/. Mode d'emploi : ~/00-CHANTIERS-CARE/=BOITES/=LISEZ-MOI.md."),
+                "details": ["%s%s, déposée le %s" % (
+                    f, " : " + titre_et_traite(os.path.join(d, f))[0] if titre_et_traite(os.path.join(d, f))[0] else "",
+                    datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(d, f))).strftime("%d/%m/%Y"))
+                    for f in notes]})
+        neuves = []
+        for f in notes_de(os.path.join(d, "traites")):
+            cle = b + "/" + f
+            traitees.add(cle)
+            if cle not in deja:
+                titre, faits = titre_et_traite(os.path.join(d, "traites", f))
+                neuves.append("%s%s. %s" % (titre or f, " (%s)" % f if titre else "",
+                                            " ".join(faits) or "Pas de ligne « Traité le » dans la note."))
+        if neuves:
+            ecarts.append({
+                "type": "TRAITÉ dans la boîte de %s" % b,
+                "info": True,
+                "chantier": qui,
+                "demande": "rien. Les notes rangées sont dans ~/00-CHANTIERS-CARE/=BOITES/%s/traites/." % b,
+                "details": neuves})
+    verifs.append(("boîtes des chantiers", "%d ouverte%s, %d note%s en attente" % (
+        len(noms), "s" if len(noms) > 1 else "", attente, "s" if attente > 1 else "")))
+    return traitees
 
 
 def copie_diffusable(ecarts, verifs):
@@ -699,16 +757,29 @@ def main(argv):
         verifs.append(("HAL et ORCID", "non vérifiés (--sans-reseau)"))
     copie_diffusable(ecarts, verifs)
     acces(ecarts, verifs)
-    boite(ecarts, verifs)
 
     aujourdhui = datetime.date.today()
     js = os.path.join(ANNUAIRE, "ECARTS.json")
-    avant = {}
+    avant, deja = {}, set()
     try:
-        avant = {e["type"]: e.get("depuis") for e in json.load(open(js))["ecarts"]}
+        prec = json.load(open(js))
+        avant = {e["type"]: e.get("depuis") for e in prec["ecarts"]}
+        deja = set(prec.get("traites_annonces") or [])
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    traitees = boites(ecarts, verifs, deja)
     for e in ecarts:
+        if e.get("info"):
+            # Une nouvelle, pas un écart : un seul mail, sans âge.
+            e["depuis"], e["jours"], e["sujet"] = aujourdhui.isoformat(), 0, e["type"]
+            e["corps"] = "\n".join(
+                ["Chantier : %s." % e["chantier"], "", "Ce qui a été fait :"]
+                + ["- %s" % d for d in e["details"]]
+                + ["", "Ce mail dit seulement ce qui a été fait, et ne vient qu'une fois. "
+                   "Quoi demander : %s" % e["demande"],
+                   "Rapport complet : ~/00-CHANTIERS-CARE/ECARTS.md, écrit par "
+                   "SHAREDDIR/SCRIPTS/etat-publis.py."])
+            continue
         e["depuis"] = avant.get(e["type"]) or aujourdhui.isoformat()
         e["jours"] = (aujourdhui - datetime.date.fromisoformat(e["depuis"])).days
         # Le mail que la tâche du matin envoie tel quel : un par écart, chaque jour qu'il dure.
@@ -733,7 +804,8 @@ def main(argv):
     if not ecarts:
         l.append("Aucun.")
     for e in ecarts:
-        age = "vu aujourd'hui" if e["jours"] == 0 else "depuis %d jour%s" % (e["jours"], "s" if e["jours"] > 1 else "")
+        age = "une seule fois" if e.get("info") else "vu aujourd'hui" if e["jours"] == 0 else \
+            "depuis %d jour%s" % (e["jours"], "s" if e["jours"] > 1 else "")
         l += ["### %s (%s)" % (e["type"], age), "",
               "- À qui s'adresser : %s." % e["chantier"],
               "- Quoi demander : %s" % e["demande"]]
@@ -747,9 +819,10 @@ def main(argv):
         with open(js, "w", encoding="utf-8") as f:
             json.dump({"genere": datetime.datetime.now().isoformat(timespec="minutes"),
                        "verifications": [{"quoi": a, "etat": b} for a, b in verifs],
-                       "ecarts": ecarts}, f, ensure_ascii=False, indent=1)
+                       "ecarts": ecarts,
+                       "traites_annonces": sorted(traitees)}, f, ensure_ascii=False, indent=1)
             f.write("\n")
-    return 1 if ecarts else 0
+    return 1 if any(not e.get("info") for e in ecarts) else 0
 
 
 if __name__ == "__main__":
