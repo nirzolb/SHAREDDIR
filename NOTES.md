@@ -638,3 +638,23 @@ geste.
 - Corriger l'incohérence du préfixe dans la voie du chat ?
 
 Base : 103f9f9
+
+## 2026-12-13 10h18 (code)
+**Fait.** Corrigé, sur l'ordre d'Olivier, l'incohérence du préfixe dans la voie du chat
+(35f1299) : l'archive `CARE-CHANTIER-<nom>.tar.gz`, prise depuis le parent, le `cd` et
+`gh repo create` portent le nom préfixé, comme le répertoire et le dépôt que crée le script.
+Même correction pour le chemin d'un chantier dans `README-CHANTIERS.md` et
+`=LISEZ-MOI-SUR-CE-CHANTIER.md`. En passant : le document principal est `<nom>.tex`, et les
+rappels propres au chantier se complètent dans `AGENTS.md`. Non essayé depuis le chat.
+
+**Décidé (Olivier).** Rien de plus.
+
+**À faire.** Le portage du squelette aux chantiers ouverts, comme dans l'entrée de 04h56.
+
+**Questions pour Olivier.**
+- `CLAUDE-PERSO.md`, ligne 58 : la phrase de l'entrée de 04h56, à remplacer de sa main ;
+  ligne 23, `<nom>` pourrait devenir `CARE-CHANTIER-<nom>`.
+- `=LISEZ-MOI-SUR-CE-CHANTIER.md` garde une liste « Chantiers ouverts à ce jour » périmée,
+  alors que c'est le registre qui la donne : la retirer ?
+
+Base : 35f1299
