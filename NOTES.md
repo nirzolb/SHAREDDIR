@@ -680,3 +680,40 @@ l'entrée de 04h56.
 de leurs sessions ?
 
 Base : 067fbb1
+
+## 2026-12-13 12h26 (code)
+**Fait.**
+- Le type de chantier `gestion` (9ad7458), pour une affaire de la machine ou de la vie
+  courante, sans LaTeX ni finalisé : `NOM.md` (modèle `LATEX-EXEMPLES/gestion-minimal.md`),
+  `releves/` pour les relevés datés, `scripts/` pour le code, et `make` = `make check`, qui
+  vérifie la syntaxe des scripts (shell, Python, JSON, JavaScript si node est là). Le
+  squelette reste unique : ce qui diffère est dans des blocs `__SI_LATEX__` / `__SINON__` /
+  `__FIN_SI__`, que le script résout. `--dest` est refusé pour ce type, `--projet` ne crée
+  pas de finalisé.
+- Essayé dans un répertoire temporaire. Les quatre types LaTeX, `article --classe generic`
+  et `expose --projet` sortent identiques, octet pour octet, à ceux d'avant ; un chantier
+  `doc` complet compile. Un chantier `gestion` passe `make`, `make sha`, `make qui`,
+  `make clean`, le hook de démarrage et le registre ; un bloc mal formé arrête le script.
+- La documentation (24e2821) : `README-CHANTIERS.md`, `=LISEZ-MOI-SUR-CE-CHANTIER.md`, et
+  dans `AGENTS.md` la règle « Les types de chantier ».
+- Ouvert dans l'annuaire, à la demande d'Olivier, un premier chantier de ce type ; le
+  registre le donne. `gh` a échoué dans le bac à sable de la session (certificat TLS) : la
+  copie privée se crée depuis son terminal, par la commande que le script a affichée.
+
+**Décidé (Olivier).** Un type `gestion` plutôt que `doc` pour ces chantiers, sous la forme
+proposée : document principal en Markdown, relevés datés, scripts, ni LaTeX ni finalisé.
+
+**À faire.** Rien à porter pour ce type : les chantiers ouverts sont LaTeX, et leur
+squelette sort inchangé. WORKFLOW-OMNIFOCUS-MAIL-DT-DIR, fait à la main dans le même
+esprit, garde ses règles. Toujours en attente : le portage de l'entrée de 04h56.
+
+**Questions pour Olivier.**
+- `CLAUDE-PERSO.md`, règle « Ouvrir un chantier », à reprendre de ta main. La phrase des
+  types deviendrait : « TYPE : expose, article (avec `--classe lipics`, `lncs`, `acm` ou
+  `generic`), cours, doc, ou gestion pour tenir une affaire de ma machine ou de ma vie
+  courante (notes, relevés datés et scripts, sans LaTeX ni finalisé). Si ce que je dis
+  n'est aucun des cinq (une note, un rapport, une lettre), proposer le plus proche, doc à
+  défaut, et me le faire confirmer ; de même pour le nom, tiré du répertoire s'il manque.
+  Un chantier de gestion se range dans l'annuaire, sans `--projet`, sauf si je dis où. »
+
+Base : 24e2821
