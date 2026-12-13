@@ -39,15 +39,15 @@ immédiat.** Relire le diff avant.
 |---|---|
 | `STYLEDIR/` (styles, macros) | **aussitôt partout** : `~/lib/LaTeX/Perso` y renvoie par des liens, donc le CV et les exposés le voient sans recopie |
 | `CONVENTIONS-*.md` | **aussitôt** dans les chantiers : leur `lib/SHAREDDIR` est un lien |
-| `SQUELETTE/`, `SCRIPTS/` | **rien du tout** pour les chantiers déjà ouverts : ils en ont une **copie**, faite à leur ouverture |
+| `SCRIPTS/` | **aussitôt** dans les chantiers : ils les atteignent par le même lien |
+| `SQUELETTE/` | **rien du tout** pour les chantiers déjà ouverts : ils en ont une **copie**, faite à leur ouverture |
 
 C'est le piège du lieu. Corriger `SQUELETTE/Makefile` ne répare aucun chantier existant ;
 il faut leur porter la correction, un par un, et dire lesquels dans la passation.
 
-Chantiers ouverts à ce jour : `CARE-CHANTIER-INF412`, `CARE-CHANTIER-STACS2027-PRECISION`,
-`CARE-CHANTIER-PAGE-WEB`, `CARE-ET-PROGRAMMATION/CARE-WORKFLOW-OMNIFOCUS-MAIL-DT-DIR`,
-`SOUS-CHANTIERS-COMPREHENSION/CARE-CHANTIER-COURS-POUR-MOI-...`, `essai`, plus le CV,
-`/Users/bournez/CURRICULUM-VITAE=`, qui suit les usages sans venir du squelette.
+La liste des chantiers ouverts n'est pas tenue ici, elle vieillissait : c'est le registre
+qui la donne (`SCRIPTS/etat-chantiers.sh`, ou `/registre`). Le CV,
+`/Users/bournez/CURRICULUM-VITAE=`, suit les usages sans venir du squelette.
 
 ## Ce que contient le dépôt
 
