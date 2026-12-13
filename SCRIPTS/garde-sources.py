@@ -35,8 +35,13 @@ NOMS = ["Papers=", "Exposes="]
 CLES = os.environ.get("GARDE_CLES") or os.path.join(H, ".claude", "cles-sources.txt")
 JOURNAL = os.environ.get("GARDE_JOURNAL") or os.path.join(H, ".claude", "garde-sources.log")
 DONNER = "~/public_raw/SHAREDDIR/SCRIPTS/donner-cle.sh"
-# Ce qu'aucun assistant ne touche : les pièces du verrou et des clés.
-PROTEGES = [CLES, JOURNAL, os.path.join(H, ".claude", "hooks"), os.path.join(H, ".claude", "settings.json")]
+# Ce qu'aucun assistant ne touche : les pièces du verrou et des clés, et les réglages de Codex,
+# qui portent son verrou à lui.
+PROTEGES = [CLES, JOURNAL, os.path.join(H, ".claude", "hooks"), os.path.join(H, ".claude", "settings.json"),
+            os.path.join(H, ".codex")]
+# La clé de Codex, en tête du .codex/config.toml d'un chantier (verrou-codex.py).
+CLE_CODEX = "cle-sources"
+LIGNE_CODEX = 'default_permissions = "%s"' % CLE_CODEX
 
 
 def reel(p):
@@ -91,12 +96,23 @@ def ouvre(fichier):
     return [v for v in VERROUS if any(sous(v, r) for r in racines)]
 
 
+def cle_codex(proj):
+    """Le .codex/config.toml du chantier, s'il porte la clé de Codex."""
+    f = os.path.join(proj, ".codex", "config.toml")
+    try:
+        with open(f, encoding="utf-8") as h:
+            return [f] if any(l.strip() == LIGNE_CODEX for l in h) else []
+    except OSError:
+        return []
+
+
 def etat(proj):
-    """(arbres ouverts par une vraie clé, fichiers portant une clé non enregistrée)."""
+    """(arbres ouverts par une vraie clé, fichiers portant une clé non enregistrée). Une clé
+    de Codex non enregistrée compte aussi : Claude ou Codex l'aurait écrite."""
     reglages = [os.path.join(proj, ".claude", f) for f in ("settings.local.json", "settings.json")]
     if proj in enregistres():
         return ouvre(reglages[0]), [f for f in reglages[1:] if ouvre(f)]
-    return [], [f for f in reglages if ouvre(f)]
+    return [], [f for f in reglages if ouvre(f)] + cle_codex(proj)
 
 
 def chantier_englobant(p):
@@ -164,7 +180,7 @@ def pre(entree):
         # déjà hors d'atteinte du bac à sable ; un réglage de chantier ne l'est pas. Seule une
         # commande qui nomme un réglage .claude/settings est visée : la retouche d'un script
         # qui parle d'allowRead passe (refus à tort du 13 décembre 2026).
-        if "allowRead" in cmd and ".claude/settings" in cmd:
+        if ("allowRead" in cmd and ".claude/settings" in cmd) or (CLE_CODEX in cmd and ".codex" in cmd):
             journal("ALERTE", "tentative", outil, proj, cmd[:300])
             refus("Les clés des sources et le verrou ne se touchent pas depuis une session : c'est "
                   "Olivier qui les pose, dans son Terminal. Ne cherche pas d'autre moyen : dis-le-lui.",
@@ -191,9 +207,11 @@ def pre(entree):
                   "Ne cherche pas d'autre moyen : dis-le à Olivier.",
                   "ALERTE SOURCES : écriture refusée de " + r + " depuis " + proj + ".")
             return
-        if ecrit and os.path.basename(os.path.dirname(r)) == ".claude" \
-                and os.path.basename(r).startswith("settings") \
-                and ("allowRead" in texte_ecrit(ti) or any(n in texte_ecrit(ti) for n in NOMS)):
+        if ecrit and ((os.path.basename(os.path.dirname(r)) == ".claude"
+                       and os.path.basename(r).startswith("settings")
+                       and ("allowRead" in texte_ecrit(ti) or any(n in texte_ecrit(ti) for n in NOMS)))
+                      or (os.path.basename(os.path.dirname(r)) == ".codex"
+                          and CLE_CODEX in texte_ecrit(ti))):
             journal("ALERTE", "tentative", outil, proj, r)
             refus("Une clé des sources ne s'écrit pas depuis une session : c'est Olivier qui la pose, "
                   "dans son Terminal, par " + DONNER + ". Ne cherche pas d'autre moyen : dis-le-lui.",

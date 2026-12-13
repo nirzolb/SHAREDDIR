@@ -83,6 +83,9 @@ CLES = os.environ.get("GARDE_CLES") or os.path.join(H, ".claude", "cles-sources.
 JOURNAL_GARDE = os.environ.get("GARDE_JOURNAL") or os.path.join(H, ".claude", "garde-sources.log")
 _A = os.environ.get("GARDE_ARCHIVES") or "~/archives=-OK-CARE"
 ARBRES_VERROU = [_A + "/Papers=", _A + "/Exposes="]
+CODEX_REGLAGES = os.environ.get("VERROU_CODEX") or os.path.join(H, ".codex", "config.toml")
+LIGNE_VERROU_CODEX = 'default_permissions = "verrou-sources"'
+LIGNE_CLE_CODEX = 'default_permissions = "cle-sources"'
 
 CHANTIER_CV = "le chantier du CV, ~/CURRICULUM-VITAE="
 CHANTIER_WEB = "le chantier CARE-CHANTIER-PAGE-WEB"
@@ -489,6 +492,24 @@ def acces(ecarts, verifs):
     elif lire_ou_vide(HOOK_GARDE) != lire_ou_vide(os.path.join(SHARED, "SCRIPTS", "garde-sources.py")):
         details.append("le hook qui tourne, %s, n'est plus celui de SHAREDDIR/SCRIPTS : une "
                        "correction attend d'être installée" % tilde(HOOK_GARDE))
+    lignes_codex = [l.strip() for l in lire_ou_vide(CODEX_REGLAGES).splitlines()]
+    codex_pose = (LIGNE_VERROU_CODEX in lignes_codex
+                  and "[permissions.verrou-sources.filesystem]" in lignes_codex)
+    if os.path.isfile(CODEX_REGLAGES):
+        verifs.append(("verrou des sources pour Codex", "posé" if codex_pose else "PAS POSÉ"))
+        if not codex_pose:
+            details.append("le verrou de Codex n'est pas posé dans %s : Codex lit les sources "
+                           "dans tous les chantiers" % tilde(CODEX_REGLAGES))
+
+    def porte_cle_codex(ch):
+        try:
+            with open(os.path.join(ch, ".codex", "config.toml"), encoding="utf-8") as f:
+                return any(l.strip() == LIGNE_CLE_CODEX for l in f)
+        except PermissionError:
+            return None
+        except OSError:
+            return False
+
     cles = [l.split("\t") for l in lire_ou_vide(CLES).splitlines() if l.strip() and not l.startswith("#")]
     caches = 0
     for c in cles:
@@ -503,6 +524,21 @@ def acces(ecarts, verifs):
         if not all(a in allow for a in ARBRES_VERROU):
             details.append("la clé de %s est incomplète : relancer donner-cle.sh %s"
                            % (os.path.basename(c[0]), tilde(c[0])))
+        elif codex_pose and porte_cle_codex(c[0]) is False:
+            details.append("%s n'a la clé que pour Claude : relancer donner-cle.sh %s pour Codex"
+                           % (os.path.basename(c[0]), tilde(c[0])))
+    # Une clé de Codex qu'Olivier n'a pas donnée : un assistant l'aurait écrite.
+    try:
+        chantiers = [x.get("chemin", "") for x in json.load(open(os.path.join(ANNUAIRE, "CHANTIERS.json")))["chantiers"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        chantiers = []
+    donnees = {os.path.realpath(os.path.expanduser(c[0])) for c in cles}
+    for ch in chantiers:
+        ch = os.path.realpath(os.path.expanduser(ch))
+        if ch and ch not in donnees and porte_cle_codex(ch):
+            details.append("ALERTE : %s porte une clé de Codex que tu n'as pas donnée, en tête de "
+                           ".codex/config.toml ; pour la retirer : donner-cle.sh --retirer %s"
+                           % (tilde(ch), tilde(ch)))
     pl = "s" if caches > 1 else ""
     verifs.append(("clés des sources", "%d chantier%s%s" % (
         len(cles), "s" if len(cles) > 1 else "",

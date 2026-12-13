@@ -357,6 +357,8 @@ esac
 echo
 if [ "$CLE" = 1 ] && "$SD/SCRIPTS/donner-cle.sh" "$CH" > /dev/null 2>&1; then
   echo "Clé des sources donnée : ce chantier lit ~/archives=-OK-CARE/Papers= et Exposes=."
+  echo "Pour Codex : à la première ouverture du chantier dans Codex, acceptez de lui faire"
+  echo "confiance ; sinon Codex n'y lit pas la clé."
 elif [ "$CLE" = 1 ] || [ "$DANS_VERROU" = 1 ]; then
   if [ "$DANS_VERROU" = 1 ] && [ "$CLE" = 0 ]; then
     echo "ATTENTION : ce chantier est rangé dans les sources verrouillées des papiers et exposés ;"
