@@ -97,7 +97,8 @@ Quand Olivier dit « on ouvre un chantier » à partir d'un brouillon :
    ne le rend pas évident (cours, expose, doc), et le chemin du répertoire finalisé s'il en
    existe déjà un (sinon « aucun »).
 2. `git clone --depth 1 https://github.com/nirzolb/SHAREDDIR` dans le bac à sable, puis
-   `SHAREDDIR/SCRIPTS/nouveau-chantier.sh <type> <nom> --dir <répertoire>`.
+   `SHAREDDIR/SCRIPTS/nouveau-chantier.sh <type> <nom> --dir <répertoire> --sans-github` :
+   le bac à sable n'a pas de quoi créer la copie GitHub, Olivier la crée à l'étape 5.
 3. Remplacer le document principal, `DOC.tex` (et fichiers annexes), par le brouillon ; compléter CLAUDE.md
    (rubrique « rappels propres à ce chantier ») et la première entrée de NOTES.md.
 4. Vérifier que `make` passe, puis `make distclean`. Réécrire Makefile.local avec la seule
@@ -105,7 +106,8 @@ Quand Olivier dit « on ouvre un chantier » à partir d'un brouillon :
    Claude-Code), puis livrer `<nom>.tar.gz` du répertoire.
 5. Dans le message de livraison, rappeler les commandes à taper, dans l'ordre :
    `cd /Users/bournez/00-CHANTIERS-CARE && tar xzf ~/Downloads/<nom>.tar.gz && cd <nom>`
-   `gh repo create <nom> --private --source=. --remote=origin --push`
+   `gh repo create <nom> --private --source=. --remote=origin --push` (la copie privée ;
+   oubliée, le hook de début de session la rappelle)
    `hooks/install.sh <finalisé>` (seulement si un finalisé existe)
    `make && claude`
    et le rituel : au démarrage, Claude Code reçoit automatiquement l'état du dépôt et la fin

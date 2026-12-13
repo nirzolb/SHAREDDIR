@@ -70,8 +70,9 @@ demande un article, et importé par le CLAUDE.md des chantiers de type article.
   (LIPIcs) ou \shortauthors (ACM).
 
 ## 4. En chantier
-- `nouveau-chantier.sh article NOM --classe lipics|lncs|acm|generic --github` ; le CLAUDE.md
-  du chantier importe ce fichier. Classe imposée par un appel : la déposer à la racine du
-  chantier, elle prime sur celle de lib/SHAREDDIR ou de TeX Live.
+- `nouveau-chantier.sh article NOM --classe lipics|lncs|acm|generic`, qui crée aussi la copie
+  privée sur GitHub ; le CLAUDE.md du chantier importe ce fichier. Classe imposée par un
+  appel : la déposer à la racine du chantier, elle prime sur celle de lib/SHAREDDIR ou de
+  TeX Live.
 - Hors chantier (brouillon dans le chat) : classe LIPIcs à récupérer dans
   STYLEDIR/CLASSES/lipics via les URL raw ; llncs et acmart sont dans TeX Live.

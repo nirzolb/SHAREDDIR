@@ -17,7 +17,7 @@ financement), créé d'abord dans le home, par exemple `~/2027-PROJET` :
 
 ```
 cd ~/2027-PROJET
-/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh expose NOM --projet . --github
+/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh expose NOM --projet .
 cd CARE-CHANTIER-NOM && claude
 ```
 
@@ -40,7 +40,7 @@ signature, ni les hooks. On travaille dans une nouvelle session, ouverte dans
 **Sans projet**, rangé directement dans l'annuaire :
 
 ```
-/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article NOM --github
+/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article NOM
 cd /Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-NOM && claude
 ```
 
@@ -50,8 +50,18 @@ Le document principal porte le nom du chantier sans le préfixe `CARE-CHANTIER-`
 
 Pour un article, `--classe lipics|lncs|acm|generic` (défaut lipics) ; les règles sont dans
 CONVENTIONS-ARTICLES.md, et `make full` / `make strip` donnent les versions longue et sans
-annexe (apxproof). Option `--dest /chemin/finalise` si le répertoire finalisé est déjà connu. `--github` suppose
-`gh` connecté (`gh auth status`) ; sinon le chantier est créé, mais sans dépôt distant.
+annexe (apxproof). Option `--dest /chemin/finalise` si le répertoire finalisé est déjà connu.
+
+**La copie hors de ce disque.** Le script crée de lui-même la copie privée du chantier sur
+GitHub, avec `gh` (connecté : `gh auth status`) ; sans elle, l'historique du chantier
+n'existe que sur ce disque. Si `gh` manque ou échoue, le chantier est créé quand même, et la
+fin de la sortie, sous « ATTENTION », donne la commande à taper. `--sans-github` pour s'en
+passer, sur demande ; un essai se fait avec `--no-git`, ou `--sans-lien --sans-github`.
+`--github`, l'ancienne option, est accepté et ne change rien. Un chantier sans dépôt distant
+le dit fort à chaque début de session, jusqu'à ce qu'Olivier décide : la copie, ou la ligne
+`- Copie distante : aucune, voulu (AAAA-MM-JJ)` dans sa fiche `CHANTIER.md`. Et la copie ne
+reçoit que ce que git suit : les PDF compilés et les fichiers ignorés n'y sont pas, la
+sauvegarde du disque reste nécessaire. [13 décembre 2026]
 
 Un chantier ouvert depuis un autre en est l'enfant : lancé dans le répertoire d'un chantier,
 le script écrit ce parent dans la fiche `CHANTIER.md` du nouveau. `--parent NOM` pour en
@@ -65,6 +75,9 @@ cd /Users/bournez/00-CHANTIERS-CARE && tar xzf ~/Downloads/NOM.tar.gz && cd NOM
 gh repo create NOM --private --source=. --remote=origin --push
 make && claude
 ```
+
+Le chat n'a pas de quoi créer la copie GitHub : c'est la deuxième ligne. Oubliée, le hook de
+début de session le rappelle.
 
 ## Le registre de tous les chantiers
 
@@ -236,7 +249,8 @@ même état, rien à synchroniser.
 | `make am` : « sha1 information is lacking or useless » | patch venu du chat : les blobs d'origine manquent, donc `--3way` seul ne peut pas s'en servir. `make am` tente l'application directe d'abord et ne passe à `--3way` qu'ensuite, en disant quelle voie a réussi ; si les deux échouent, l'arbre reste propre, demander alors à Claude Code d'appliquer le patch |
 | `git am` : « previous rebase directory still exists » | reliquat d'un `--3way` interrompu : `git am --abort`, puis `make am` (qui abandonne désormais de lui-même entre deux tentatives) |
 | `gh` refuse | `gh auth login` (une fois ; code affiché dans le terminal, à saisir sur github.com) |
-| `git push` : aucun dépôt distant | `gh repo create NOM --private --source=. --remote=origin --push` |
+| `nouveau-chantier.sh` finit par « ATTENTION : la copie privée sur GitHub n'a pas été faite » | taper la ligne qu'il donne, depuis ton terminal ; si `gh` refuse, `gh auth login` d'abord |
+| `git push` : aucun dépôt distant ; le hook avertit « aucune copie hors de ce disque » | `gh repo create NOM --private --source=. --remote=origin --push` ; si Olivier n'en veut pas, `- Copie distante : aucune, voulu (AAAA-MM-JJ)` dans `CHANTIER.md` |
 | `claude` demande un code par mail | connecter d'abord le navigateur à claude.ai, puis `claude auth login` |
 | Claude Code laisse un fichier « A » non commité | c'est le tien (ajouté par toi) : `git commit` depuis ton terminal, à ton nom |
 | Le chat parle d'une vieille version | comparer les commits (`make sha`), Sync now, ou passer par Remote Control |

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Ouvre un chantier LaTeX (Olivier Bournez et ses assistants) à partir de SHAREDDIR/SQUELETTE.
 #
-#   nouveau-chantier.sh cours|expose|doc|article NOM [--projet DIR] [--classe lipics|lncs|acm|generic] [--github] [--dir BASE] [--sans-lien] [--dest FINALISE] [--doc DOC] [--parent NOM|--sans-parent] [--no-git] [--no-make]
+#   nouveau-chantier.sh cours|expose|doc|article NOM [--projet DIR] [--classe lipics|lncs|acm|generic] [--sans-github] [--dir BASE] [--sans-lien] [--dest FINALISE] [--doc DOC] [--parent NOM|--sans-parent] [--no-git] [--no-make]
 #
 #   Le plus simple, depuis un répertoire de projet (un terminal, Claude Code ou Codex lancé là) :
 #       nouveau-chantier.sh expose MON-EXPOSE --projet .
@@ -23,7 +23,11 @@
 #                   effacerait ses sources et make importer le recopierait en lui-même ;
 #                   le script refuse. [24 novembre 2026]
 #   --classe C      pour un article : lipics (défaut), lncs, acm ou generic
-#   --github        crée le dépôt privé GitHub NOM avec gh et pousse le premier commit
+#   --sans-github   pas de copie sur GitHub. Par défaut, le script crée avec gh le dépôt
+#                   privé NOM et y pousse le premier commit : sans dépôt distant, un chantier
+#                   n'existe que sur ce disque. Si gh manque ou échoue, le chantier est créé
+#                   quand même, et la fin de la sortie dit quoi taper. --github, l'ancienne
+#                   option, est accepté et ne change rien. [13 décembre 2026]
 #   --dir BASE      répertoire où ranger le chantier, créé au besoin (défaut : l'annuaire,
 #                   $CHANTIERS_DIR ou /Users/bournez/00-CHANTIERS-CARE). Rangé ailleurs, le
 #                   chantier reçoit un lien symbolique dans l'annuaire : c'est là que le
@@ -38,6 +42,9 @@
 #   --no-git        ne pas initialiser git (pour un essai)
 #   --no-make       ne pas lancer make deps / make à la fin
 #
+#   Un essai se fait avec --no-git, ou avec --sans-lien --sans-github : sans ces options, il
+#   laisserait un lien dans l'annuaire et un vrai dépôt sur GitHub.
+#
 # Le script doit rester dans SHAREDDIR/SCRIPTS : il en déduit l'emplacement de SQUELETTE,
 # LATEX-EXEMPLES, et écrit SHAREDDIR_LOCAL dans le Makefile.local du chantier.
 set -euo pipefail
@@ -48,11 +55,12 @@ usage() { awk 'NR==1{next} /^# Le script doit rester/{exit} /^#/{sub(/^# ?/,"");
 TYPE=$1; NOM=$2; shift 2
 ANNUAIRE="${CHANTIERS_DIR:-/Users/bournez/00-CHANTIERS-CARE}"
 BASE="$ANNUAIRE"
-GITHUB=0; DOGIT=1; DOMAKE=1; DEST=""; CLASSE=lipics; DOC=""; PARENT=""; SANSPARENT=0; LIEN=1
+GITHUB=1; DOGIT=1; DOMAKE=1; DEST=""; CLASSE=lipics; DOC=""; PARENT=""; SANSPARENT=0; LIEN=1
 PROJET=""; DIRDONNE=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --github)  GITHUB=1 ;;
+    --github)  ;;      # l'ancienne option : la copie est désormais le défaut
+    --sans-github) GITHUB=0 ;;
     --projet)  PROJET="$2"; shift ;;
     --dir)     BASE="$2"; DIRDONNE=1; shift ;;
     --sans-lien) LIEN=0 ;;
@@ -189,12 +197,16 @@ if [ "$DOGIT" = 1 ]; then
   # lien peut être refusé. Le chantier est fait, on dit quoi taper. [24 novembre 2026]
   LIEN_REFUSE=0
   if [ -n "$POSER" ]; then ln -s "$CH" "$POSER" 2>/dev/null || LIEN_REFUSE=1; fi
+  # La copie privée sur GitHub, par défaut : sans elle, l'historique du chantier n'existe que
+  # sur ce disque. Un échec ne défait pas le chantier ; il est dit en fin de sortie, avec la
+  # commande à taper. [13 décembre 2026]
+  GH_ECHEC=""
   if [ "$GITHUB" = 1 ]; then
-    if command -v gh >/dev/null 2>&1; then
-      gh repo create "$NOM" --private --source=. --remote=origin --push \
-        || echo "ATTENTION : gh a échoué ; depuis ton terminal : cd \"$CH\" && gh repo create $NOM --private --source=. --remote=origin --push"
+    if ! command -v gh >/dev/null 2>&1; then
+      GH_ECHEC="gh est introuvable ici (absent de la machine, ou hors de portée de cette session)"
+    elif gh repo create "$NOM" --private --source=. --remote=origin --push; then :
     else
-      echo "gh absent : créer le dépôt privé à la main puis : git remote add origin <url> && git push -u origin main"
+      GH_ECHEC="gh a échoué (pas connecté, réseau refusé à cette session, ou un dépôt $NOM existe déjà sur GitHub)"
     fi
   fi
 fi
@@ -202,6 +214,9 @@ fi
 echo
 echo "Chantier ouvert : $CH"
 if [ -n "$POSER" ] && [ "${LIEN_REFUSE:-0}" = 0 ]; then echo "  lien dans l'annuaire, pour le registre : $POSER"; fi
+if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 1 ] && [ -z "${GH_ECHEC:-}" ]; then
+  echo "  copie privée sur GitHub : $(git remote get-url origin 2>/dev/null || echo origin)"
+fi
 if [ -n "$DEST" ]; then
   if [ "$FINAL_CREE" = 1 ]; then echo "  finalisé, créé à côté du chantier : $DEST (DEST dans Makefile.local)"
   else echo "  finalisé : $DEST (DEST dans Makefile.local)"; fi
@@ -210,18 +225,11 @@ echo "  $DOC.tex (modèle $MODELE)  AGENTS.md  CLAUDE.md  NOTES.md  Makefile  .c
 echo "  =LISEZ-MOI-SUR-CE-CHANTIER.md : mode d'emploi à trous, que l'assistant de la"
 echo "        première session remplit."
 echo "  CHANTIER.md : la fiche du registre des chantiers ; parent : $PARENT$DEDUIT"
-if [ "${LIEN_REFUSE:-0}" = 1 ]; then
-  echo
-  echo "ATTENTION : le lien dans l'annuaire a été refusé (session enfermée dans son répertoire ?)."
-  echo "Sans lui, le registre ne voit pas ce chantier. À taper dans ton terminal :"
-  echo "    ln -s \"$CH\" \"$POSER\""
-fi
 echo
 echo "Suite : travailler dans une NOUVELLE session ouverte dans le chantier ; celle qui a lancé ce"
 echo "        script n'en a ni les règles, ni la signature, ni les hooks."
 echo "        cd \"$CH\" && claude        (première fois : accepter la confiance du répertoire)"
 echo "        ou ouvrir ce répertoire dans Codex : les règles sont les mêmes, dans AGENTS.md"
-[ "$GITHUB" = 1 ] || echo "        dépôt distant : gh repo create $NOM --private --source=. --remote=origin --push"
 if [ -n "$DEST" ]; then
   echo "        finalisé : s'il devient un dépôt git partagé, y poser le garde-fou depuis le chantier,"
   echo "        hooks/install.sh \"$DEST\""
@@ -230,3 +238,30 @@ else
   echo "        hooks/install.sh /chemin/finalise s'il est sous git"
 fi
 echo "        registre de tous les chantiers : $SD/SCRIPTS/etat-chantiers.sh"
+
+# Ce qui reste à faire à la main vient en dernier, là où on le lit.
+if [ "${LIEN_REFUSE:-0}" = 1 ]; then
+  echo
+  echo "ATTENTION : le lien dans l'annuaire a été refusé (session enfermée dans son répertoire ?)."
+  echo "Sans lui, le registre ne voit pas ce chantier. À taper dans ton terminal :"
+  echo "    ln -s \"$CH\" \"$POSER\""
+fi
+if [ "$DOGIT" = 1 ] && [ -n "${GH_ECHEC:-}" ]; then
+  echo
+  echo "ATTENTION : la copie privée sur GitHub n'a pas été faite : $GH_ECHEC."
+  echo "Le chantier est créé, mais il n'existe que sur ce disque. À taper dans ton terminal :"
+  if git remote get-url origin >/dev/null 2>&1; then
+    # le dépôt est créé sur GitHub, seul l'envoi du premier commit a manqué
+    echo "    cd \"$CH\" && git push -u origin main"
+  else
+    echo "    cd \"$CH\" && gh repo create $NOM --private --source=. --remote=origin --push"
+  fi
+fi
+if [ "$DOGIT" = 1 ] && [ "$GITHUB" = 0 ]; then
+  echo
+  echo "Pas de copie hors de ce disque, comme demandé (--sans-github) : ce chantier n'a aucun dépôt"
+  echo "distant, son historique n'existe que sur ce disque. Pour créer la copie privée plus tard :"
+  echo "    cd \"$CH\" && gh repo create $NOM --private --source=. --remote=origin --push"
+  echo "D'ici là, le hook de début de session le rappelle à chaque session, jusqu'à ce que la"
+  echo "décision soit écrite dans CHANTIER.md : - Copie distante : aucune, voulu (date)"
+fi
