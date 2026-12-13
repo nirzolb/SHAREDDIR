@@ -68,6 +68,20 @@ Il est public dans SHAREDDIR : rien de personnel au-delà de chemins et de conve
   lien de l'annuaire est refusé, me recopier la ligne qu'il donne. Puis me dire d'ouvrir
   une nouvelle session dans le chantier : celle-ci n'en a ni les règles, ni la signature,
   ni les hooks, et n'y modifie rien. [24 novembre 2026 ; gestion ajouté le 13 décembre]
+- Les sources des papiers et exposés, `~/archives=-OK-CARE/Papers=` et `Exposes=`, sont
+  fermées par un verrou, à Claude Code comme à Codex, sauf aux chantiers qui ont la clé.
+  Une clé ne se pose jamais depuis une session : c'est moi qui lance `donner-cle.sh`, qui
+  la donne aux deux. Si une lecture est refusée, ne pas chercher d'autre chemin : me le
+  dire, avec la ligne que donne le refus. Les papiers acceptés se lisent sans clé dans
+  `~/archives=-OK-CARE/DIFFUSABLE` (PDF et .tex Mathpix). À l'ouverture d'un chantier, me
+  demander s'il doit lire les sources ; si oui, ajouter `--cle` à `nouveau-chantier.sh`, et
+  me rappeler d'accepter la confiance au chantier à sa première ouverture dans Codex. Un
+  fait appris pour le CV (papier accepté, exposé, invitation) se dépose en une note dans
+  `~/00-CHANTIERS-CARE/=BOITES/CURRICULUM-VITAE=`, que le chantier du CV traite.
+  [13 décembre 2026]
+- Un script qui efface ce qu'il a créé vérifie le chemin avant d'effacer ; un essai d'un
+  tel script se lance depuis un dossier jetable, jamais depuis un dépôt. Un essai a vidé
+  SHAREDDIR, restauré depuis Time Machine. [13 décembre 2026]
 
 ## LaTeX
 - L'environnement recherche est à moi : ne jamais l'utiliser (mais préserver ses
