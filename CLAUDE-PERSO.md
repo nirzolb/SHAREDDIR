@@ -82,7 +82,14 @@ Il est public dans SHAREDDIR : rien de personnel au-delà de chemins et de conve
 - Un script qui efface ce qu'il a créé vérifie le chemin avant d'effacer ; un essai d'un
   tel script se lance depuis un dossier jetable, jamais depuis un dépôt. Un essai a vidé
   SHAREDDIR, restauré depuis Time Machine. [13 décembre 2026]
-
+- Une demande qui relève d'un autre chantier que celui où tu travailles ne se fait pas sur
+  place : la table ~/00-CHANTIERS-CARE/=ROUTAGE.md dit quel chantier en est responsable. Si
+  tu peux ouvrir une session dans ce chantier et qu'il est libre (qui.sh), y ouvrir une
+  session avec la demande, puis me rapporter son compte rendu ; sinon, déposer une note dans
+  sa boîte, ~/00-CHANTIERS-CARE/=BOITES/<chantier>/ (mode d'emploi dans =BOITES/=LISEZ-MOI.md),
+  et me dire où. Quand je dis « Traite ta boîte », traiter les notes de la boîte de ce
+  chantier : faire ce qu'elles demandent, ajouter à chacune « Traité le AAAA-MM-JJ : » avec
+  ce qui a été fait, puis la ranger dans traites/. [13 décembre 2026]
 ## LaTeX
 - L'environnement recherche est à moi : ne jamais l'utiliser (mais préserver ses
   occurrences). Ton équivalent est rechercheCARE, défini dans macros-care.tex.
