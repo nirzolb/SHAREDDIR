@@ -1,21 +1,34 @@
 # Makefile de chantier (Olivier Bournez / Claude). GNU make 3.81+.
+__SI_LATEX__
 # Cibles : pdf (défaut), texroot, style, relecture, deps, sha, qui, am, publier, importer, clean,
 # distclean.
 
 MAIN ?= main
+__SINON__
+# Chantier de gestion : rien à compiler ni à publier. Cibles : check (défaut), deps, sha,
+# qui, am, clean.
+
+__FIN_SI__
 NOM  := $(notdir $(CURDIR))
 
+__SI_LATEX__
 # Réglages propres à la machine (non versionnés) : DEST, SHAREDDIR_LOCAL, FIGCOMMONS_LOCAL...
+__SINON__
+# Réglages propres à la machine (non versionnés) : SHAREDDIR_LOCAL, PATCHDIR...
+__FIN_SI__
 -include Makefile.local
 
 SHAREDDIR_URL    ?= https://github.com/nirzolb/SHAREDDIR
 SHAREDDIR_LOCAL  ?= /Users/bournez/public_raw/SHAREDDIR
+__SI_LATEX__
 FIGCOMMONS_LOCAL ?= /Users/bournez/lib/LaTeX/Perso/FIG-COMMONS
+__FIN_SI__
 PATCHDIR         ?= $(HOME)/Downloads
 
 LIB := lib
 SD  := $(LIB)/SHAREDDIR
 
+__SI_LATEX__
 export TEXINPUTS := .:$(SD)/STYLEDIR//:
 export BIBINPUTS := .:$(SD)/BIBDESKDIR//:
 export BSTINPUTS := .:$(SD)/STYLEDIR//:
@@ -25,9 +38,19 @@ PDFLATEX := pdflatex -interaction=nonstopmode -file-line-error -recorder
 .PHONY: all pdf texroot style relecture deps full strip apxversion sha qui am publier importer clean distclean
 
 all: pdf
+__SINON__
+.PHONY: all check deps sha qui am clean
 
+all: check
+__FIN_SI__
+
+__SI_LATEX__
 # ---------- dépendances : styles, biblio, logos ----------
 deps: $(SD) figcommons-local.tex
+__SINON__
+# ---------- dépendances : le lien vers SHAREDDIR, d'où les hooks tirent leurs scripts ----------
+deps: $(SD)
+__FIN_SI__
 
 $(SD):
 	@mkdir -p $(LIB)
@@ -36,6 +59,7 @@ $(SD):
 	else \
 	  git clone --depth 1 -q $(SHAREDDIR_URL) "$(SD)" && echo "lib/SHAREDDIR : clone de $(SHAREDDIR_URL)"; \
 	fi
+__SI_LATEX__
 
 # Sur une machine sans les vrais logos, logos factices + redéfinition de \FIGCOMMONS
 # (lue par $(MAIN).tex avant \input{macros}, qui fait un \providecommand).
@@ -55,7 +79,9 @@ $(LIB)/FIG-COMMONS:
 	  (cd $@ && pdflatex -interaction=batchmode logo_$$l.tex >/dev/null 2>&1; rm -f logo_$$l.aux logo_$$l.log logo_$$l.tex); \
 	done
 	@echo "lib/FIG-COMMONS : logos factices (les vrais sont absents de cette machine)"
+__FIN_SI__
 
+__SI_LATEX__
 # ---------- compilation : pdflatex, bibtex, makeindex, pdflatex x2 ----------
 pdf: deps
 	@$(PDFLATEX) $(MAIN) >/dev/null 2>&1 || { echo "ERREUR pdflatex (1er passage) :"; grep -n -A3 '^!\|^\./$(MAIN).tex:[0-9]*:' $(MAIN).log | head -40; exit 1; }
@@ -108,6 +134,33 @@ apxversion:
 	@$(PDFLATEX) -jobname=$(APXNAME) $(APXTEX) >/dev/null 2>&1 || { echo "ERREUR pdflatex ($(APXNAME)) :"; grep -n -A3 '^!' $(APXNAME).log | head -40; exit 1; }
 	@p=$$(pdfinfo $(APXNAME).pdf 2>/dev/null | awk '/^Pages/{print $$2}'); echo "OK : $(APXNAME).pdf$${p:+ ($$p pages)} (appendix=$(APXOPT))"
 
+__SINON__
+# ---------- vérification : la syntaxe des scripts, sans rien écrire ----------
+# make (= make check) doit passer avant tout commit. Shell : bash -n, ou zsh -n pour un .zsh ou
+# un .sh dont la première ligne nomme zsh ; Python et JSON : lus par python3, sans __pycache__ ;
+# JavaScript : node --check, si node est là. Tout le chantier est parcouru, sauf lib/, .git/ et
+# les réglages des assistants. Sans script, il passe.
+check:
+	@find . \( -path ./lib -o -path ./.git -o -path ./.claude -o -path ./.codex \) -prune -o -type f \
+	  \( -name '*.sh' -o -name '*.zsh' -o -name '*.py' -o -name '*.json' -o -name '*.js' \) -print | sort | { \
+	  ok=1; n=0; \
+	  while IFS= read -r f; do \
+	    case "$$f" in \
+	      *.zsh) r=$$(zsh -n "$$f" 2>&1); s=$$? ;; \
+	      *.sh) if head -n 1 "$$f" | grep -q zsh; then r=$$(zsh -n "$$f" 2>&1); else r=$$(bash -n "$$f" 2>&1); fi; s=$$? ;; \
+	      *.py) r=$$(python3 -c 'import ast, sys; sys.tracebacklimit = 0; ast.parse(open(sys.argv[1], "rb").read(), sys.argv[1])' "$$f" 2>&1); s=$$? ;; \
+	      *.json) r=$$(python3 -c 'import json, sys; sys.tracebacklimit = 0; json.load(open(sys.argv[1], "rb"))' "$$f" 2>&1); s=$$? ;; \
+	      *.js) if ! command -v node >/dev/null 2>&1; then echo "--    $$f (node absent, non vérifié)"; continue; fi; \
+	        r=$$(node --check "$$f" 2>&1); s=$$? ;; \
+	    esac; \
+	    n=$$((n + 1)); \
+	    if [ $$s -eq 0 ]; then echo "ok    $$f"; else echo "ECHEC $$f"; printf '%s\n' "$$r" | sed -n '1,5s/^/      /p'; ok=0; fi; \
+	  done; \
+	  if [ $$n -eq 0 ]; then echo "check : aucun script à vérifier."; \
+	  elif [ $$ok = 1 ]; then echo "check : $$n fichier(s), tout passe."; \
+	  else echo "check : des erreurs."; exit 1; fi; }
+
+__FIN_SI__
 # ---------- où en est-on ? (à citer au début de tout échange) ----------
 sha:
 	@printf 'Chantier : %s\n' "$(NOM)"
@@ -154,6 +207,7 @@ am:
 	  fi; \
 	  $(MAKE) --no-print-directory sha
 
+__SI_LATEX__
 # ---------- échanges avec le répertoire finalisé (jamais de git direct là-bas) ----------
 # make publier MSG="..."  : copie (ajouts et mises à jour) puis commit à mon nom dans DEST,
 #                           avec ce message : court, et qui dit ce qui a changé. Sans MSG, la
@@ -248,3 +302,8 @@ clean:
 
 distclean: clean
 	@rm -rf $(LIB) figcommons-local.tex $(MAIN).pdf $(MAIN)-relecture.pdf
+__SINON__
+# ---------- ménage ----------
+clean:
+	@find . \( -path ./lib -o -path ./.git \) -prune -o -type d -name __pycache__ -prune -exec rm -r {} +
+__FIN_SI__

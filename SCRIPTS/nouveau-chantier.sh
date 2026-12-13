@@ -1,7 +1,8 @@
 #!/bin/bash
-# Ouvre un chantier LaTeX (Olivier Bournez et ses assistants) à partir de SHAREDDIR/SQUELETTE.
+# Ouvre un chantier (Olivier Bournez et ses assistants) à partir de SHAREDDIR/SQUELETTE : un
+# document LaTeX, ou, avec le type gestion, des notes et des scripts.
 #
-#   nouveau-chantier.sh cours|expose|doc|article NOM [--projet DIR] [--classe lipics|lncs|acm|generic] [--sans-github] [--dir BASE] [--sans-lien] [--dest FINALISE] [--doc DOC] [--parent NOM|--sans-parent] [--no-git] [--no-make]
+#   nouveau-chantier.sh cours|expose|doc|article|gestion NOM [--projet DIR] [--classe lipics|lncs|acm|generic] [--sans-github] [--dir BASE] [--sans-lien] [--dest FINALISE] [--doc DOC] [--parent NOM|--sans-parent] [--no-git] [--no-make]
 #
 #   Le plus simple, depuis un répertoire de projet (un terminal, Claude Code ou Codex lancé là) :
 #       nouveau-chantier.sh expose MON-EXPOSE --projet .
@@ -14,6 +15,11 @@
 #   doc     : modèle tex-minimal.tex
 #   article : modèle article-<classe>-minimal.tex (défaut lipics), importe CONVENTIONS-ARTICLES.md
 #             et la fiche STYLE-ANGLAIS.md
+#   gestion : pour tenir une affaire de la machine ou de la vie courante, sans LaTeX ni
+#             finalisé : document principal NOM.md (modèle gestion-minimal.md), relevés
+#             datés dans releves/, code dans scripts/ ; make y vérifie la syntaxe des
+#             scripts au lieu de compiler. --dest est refusé, --projet ne crée pas de
+#             finalisé.
 #   --projet DIR    range le chantier dans le répertoire de projet DIR (« . » : le répertoire
 #                   courant), et son finalisé à côté de lui : DIR/NOM sans le préfixe, créé au
 #                   besoin, écrit dans Makefile.local (DEST). Le chantier reçoit un lien dans
@@ -36,8 +42,9 @@
 #                   registre le cherche. Le déplacer plus tard : deplacer-chantier.sh
 #   --sans-lien     pas de lien dans l'annuaire (un essai ; --no-git n'en pose pas non plus)
 #   --dest FINALISE chemin du répertoire finalisé, écrit dans Makefile.local
-#   --doc DOC       nom du document principal, DOC.tex et DOC.pdf ; défaut : NOM sans le
-#                   préfixe CARE-CHANTIER-, pour que les PDF des chantiers se distinguent
+#   --doc DOC       nom du document principal, DOC.tex et DOC.pdf, ou DOC.md pour gestion ;
+#                   défaut : NOM sans le préfixe CARE-CHANTIER-, pour que les documents des
+#                   chantiers se distinguent
 #   --parent NOM    chantier dont celui-ci est né, écrit dans sa fiche CHANTIER.md ; défaut :
 #                   le chantier où se trouve le répertoire courant, s'il y en a un
 #   --sans-parent   ne pas déduire de parent : le chantier est une racine
@@ -77,14 +84,19 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Deux familles de chantiers : LaTeX (cours, expose, doc, article), et gestion, fait de notes
+# et de scripts, sans document à compiler ni finalisé. [13 décembre 2026]
+FAMILLE=LATEX; EXT=tex
 case "$TYPE" in
   cours)  MODELE=cours-minimal ;;
   expose) MODELE=expose-minimal ;;
   doc)    MODELE=tex-minimal ;;
   article)
     case "$CLASSE" in lipics|lncs|acm|generic) MODELE=article-$CLASSE-minimal ;; *) echo "classe inconnue : $CLASSE (lipics, lncs, acm, generic)"; exit 1 ;; esac ;;
-  *) echo "type inconnu : $TYPE (cours, expose, doc ou article)"; usage ;;
+  gestion) MODELE=gestion-minimal; FAMILLE=GESTION; EXT=md ;;
+  *) echo "type inconnu : $TYPE (cours, expose, doc, article ou gestion)"; usage ;;
 esac
+if [ "$FAMILLE" = GESTION ] && [ -n "$DEST" ]; then echo "--dest : un chantier de gestion n'a pas de finalisé"; exit 1; fi
 case "$NOM" in *[!A-Za-z0-9._-]*|"") echo "NOM : lettres, chiffres, . _ - seulement"; exit 1 ;; esac
 # Le préfixe se met tout seul : « ENS-LYON » donne CARE-CHANTIER-ENS-LYON. Un nom en CARE-
 # (CARE-ET-PROGRAMMATION) reste tel quel. [24 novembre 2026]
@@ -102,14 +114,15 @@ case "$DOC" in *[!A-Za-z0-9._-]*|"") echo "DOC : lettres, chiffres, . _ - seulem
 SD=$(cd "$(dirname "$0")/.." && pwd -P)
 SQ="$SD/SQUELETTE"; EX="$SD/LATEX-EXEMPLES"
 [ -d "$SQ" ] && [ -d "$EX" ] || { echo "SQUELETTE ou LATEX-EXEMPLES introuvable à côté de $0"; exit 1; }
-[ -f "$EX/$MODELE.tex" ] || { echo "modèle $EX/$MODELE.tex introuvable"; exit 1; }
+[ -f "$EX/$MODELE.$EXT" ] || { echo "modèle $EX/$MODELE.$EXT introuvable"; exit 1; }
 mkdir -p "$BASE"; BASE=$(cd "$BASE" && pwd -P)
 CH="$BASE/$NOM"
 [ -e "$CH" ] && { echo "$CH existe déjà"; exit 1; }
 # Le finalisé : celui du projet, à côté du chantier, sauf --dest. Écrit en chemin absolu dans
-# Makefile.local, où un chemin relatif se lirait depuis le chantier.
+# Makefile.local, où un chemin relatif se lirait depuis le chantier. Un chantier de gestion
+# n'en a pas : --projet le range seulement.
 FINAL_CREE=0
-if [ -n "$PROJET" ] && [ -z "$DEST" ]; then
+if [ -n "$PROJET" ] && [ -z "$DEST" ] && [ "$FAMILLE" = LATEX ]; then
   F="${NOM#CARE-CHANTIER-}"
   case "$F" in CARE-*) echo "--projet : pas de nom de finalisé tiré de $NOM ; le donner par --dest"; exit 1 ;; esac
   DEST="$BASE/$F"; [ -d "$DEST" ] || FINAL_CREE=1
@@ -152,8 +165,31 @@ DATE=$(date +%Y-%m-%d)
 mkdir -p "$CH"
 [ "$FINAL_CREE" = 0 ] || mkdir -p "$DEST"
 cp -R "$SQ/." "$CH/"
-cp "$EX/$MODELE.tex" "$CH/$DOC.tex"
+cp "$EX/$MODELE.$EXT" "$CH/$DOC.$EXT"
 if [ "$TYPE" = cours ]; then cp "$EX/entete-cours.tex" "$EX/fin-cours.tex" "$CH/"; fi
+# Les blocs du squelette. Une ligne seule __SI_LATEX__ ou __SI_GESTION__ ouvre un passage propre
+# à cette famille, __SINON__ passe à la variante de l'autre, __FIN_SI__ ferme le bloc. On garde
+# la variante de la famille du chantier et on retire les marques : les règles communes
+# n'existent ainsi qu'en un exemplaire, deux squelettes divergeraient en silence. Un bloc mal
+# formé arrête tout. [13 décembre 2026]
+{ grep -rlIE '^__(SI_[A-Z]+|SINON|FIN_SI)__$' "$CH" || true; } | while IFS= read -r f; do
+  FAMILLE="$FAMILLE" perl -ni -e '
+    if (/^__SI_([A-Z]+)__$/) { die "bloc ouvert dans un bloc, ligne $.\n" if $dans; ($dans, $garde) = (1, $1 eq $ENV{FAMILLE}); next }
+    if (/^__SINON__$/) { die "__SINON__ hors bloc, ligne $.\n" unless $dans; $garde = !$garde; next }
+    if (/^__FIN_SI__$/) { die "__FIN_SI__ hors bloc, ligne $.\n" unless $dans; $dans = 0; next }
+    print if !$dans || $garde;
+    END { if ($dans) { print STDERR "bloc non fermé\n"; $? = 1 } }' "$f" \
+    || { echo "squelette : bloc mal formé dans ${f#"$CH"/}"; exit 1; }
+done
+if [ "$FAMILLE" = GESTION ]; then
+  # Ni figures ni finalisé : pas de garde-fou de finalisé (hooks/), pas de liste de ce qui n'y
+  # part pas (.publier-exclude). À la place, les relevés datés et le code.
+  rm -r "$CH/hooks" "$CH/figures"
+  rm "$CH/.publier-exclude"
+  mkdir "$CH/releves" "$CH/scripts"
+  : > "$CH/releves/.gitkeep"
+  : > "$CH/scripts/.gitkeep"
+fi
 # Les conventions à lire : importées par CLAUDE.md pour Claude Code, nommées dans AGENTS.md
 # pour les assistants qui ne suivent pas les imports.
 CONVENTIONS='`lib/SHAREDDIR/CONVENTIONS-LATEX.md`'
@@ -164,28 +200,35 @@ if [ "$TYPE" = article ]; then
 fi
 
 # \FIGCOMMONS redéfinissable avant \input{macros} : ligne insérée avant la première commande TeX
-perl -0pi -e 's/^(\\)/\\IfFileExists{figcommons-local.tex}{\\input{figcommons-local}}{}\n$1/m' "$CH/$DOC.tex"
+# (un chantier de gestion n'a pas de document TeX)
+[ "$FAMILLE" = GESTION ] || perl -0pi -e 's/^(\\)/\\IfFileExists{figcommons-local.tex}{\\input{figcommons-local}}{}\n$1/m' "$CH/$DOC.tex"
 
-# Trous du squelette
+# Trous du squelette : .publier-exclude pour un chantier LaTeX, le document lui-même pour un
+# chantier de gestion, dont le modèle porte __DOC__.
+if [ "$FAMILLE" = LATEX ]; then TROUS="$CH/.publier-exclude"; else TROUS="$CH/$DOC.$EXT"; fi
 NOM="$NOM" TYPE="$TYPE" MODELE="$MODELE" DATE="$DATE" DOC="$DOC" PARENT="$PARENT" CONVENTIONS="$CONVENTIONS" \
   perl -pi -e 's/__NOM__/$ENV{NOM}/g; s/__TYPE__/$ENV{TYPE}/g; s/__MODELE__/$ENV{MODELE}/g; s/__DATE__/$ENV{DATE}/g; s/__DOC__/$ENV{DOC}/g; s/__PARENT__/$ENV{PARENT}/g; s/__CONVENTIONS__/$ENV{CONVENTIONS}/g; s/__NOTES_SPECIFIQUES__/(à compléter)/g' \
-  "$CH/AGENTS.md" "$CH/CLAUDE.md" "$CH/NOTES.md" "$CH/=LISEZ-MOI-SUR-CE-CHANTIER.md" "$CH/CHANTIER.md" "$CH/.publier-exclude"
+  "$CH/AGENTS.md" "$CH/CLAUDE.md" "$CH/NOTES.md" "$CH/=LISEZ-MOI-SUR-CE-CHANTIER.md" "$CH/CHANTIER.md" "$TROUS"
 DOC="$DOC" perl -pi -e 's/^MAIN \?= main$/MAIN ?= $ENV{DOC}/' "$CH/Makefile"
 
 # % !TEX root en tête des fichiers inclus (entete-cours.tex, fin-cours.tex d'un cours)
-( cd "$CH" && python3 "$SD/SCRIPTS/tex-root.py" "$DOC.tex" >/dev/null ) || echo "ATTENTION : tex-root.py a échoué ; make texroot plus tard."
+if [ "$FAMILLE" = LATEX ]; then
+  ( cd "$CH" && python3 "$SD/SCRIPTS/tex-root.py" "$DOC.tex" >/dev/null ) || echo "ATTENTION : tex-root.py a échoué ; make texroot plus tard."
+fi
 
 # Réglages propres à cette machine
 {
   echo "# Généré par nouveau-chantier.sh le $DATE (non versionné)."
   echo "SHAREDDIR_LOCAL = $SD"
-  if [ -n "$DEST" ]; then echo "DEST = $DEST"; else echo "# DEST = /chemin/vers/le/repertoire/finalise"; fi
+  if [ -n "$DEST" ]; then echo "DEST = $DEST"; elif [ "$FAMILLE" = LATEX ]; then echo "# DEST = /chemin/vers/le/repertoire/finalise"; fi
 } > "$CH/Makefile.local"
 
 cd "$CH"
 if [ "$DOMAKE" = 1 ]; then
   make --no-print-directory deps
-  if make --no-print-directory pdf; then :; else echo "ATTENTION : la compilation initiale échoue (voir $DOC.log) ; le chantier est créé quand même."; fi
+  if [ "$FAMILLE" = GESTION ]; then
+    if make --no-print-directory check; then :; else echo "ATTENTION : make check échoue ; le chantier est créé quand même."; fi
+  elif make --no-print-directory pdf; then :; else echo "ATTENTION : la compilation initiale échoue (voir $DOC.log) ; le chantier est créé quand même."; fi
 fi
 
 if [ "$DOGIT" = 1 ]; then
@@ -241,7 +284,8 @@ if [ -n "$DEST" ]; then
   if [ "$FINAL_CREE" = 1 ]; then echo "  finalisé, créé à côté du chantier : $DEST (DEST dans Makefile.local)"
   else echo "  finalisé : $DEST (DEST dans Makefile.local)"; fi
 fi
-echo "  $DOC.tex (modèle $MODELE)  AGENTS.md  CLAUDE.md  NOTES.md  Makefile  .claude/  .codex/"
+if [ "$FAMILLE" = GESTION ]; then EN_PLUS="  releves/  scripts/"; else EN_PLUS=""; fi
+echo "  $DOC.$EXT (modèle $MODELE)$EN_PLUS  AGENTS.md  CLAUDE.md  NOTES.md  Makefile  .claude/  .codex/"
 echo "  =LISEZ-MOI-SUR-CE-CHANTIER.md : mode d'emploi à trous, que l'assistant de la"
 echo "        première session remplit."
 echo "  CHANTIER.md : la fiche du registre des chantiers ; parent : $PARENT$DEDUIT"
@@ -253,7 +297,7 @@ echo "        ou ouvrir ce répertoire dans Codex : les règles sont les mêmes,
 if [ -n "$DEST" ]; then
   echo "        finalisé : s'il devient un dépôt git partagé, y poser le garde-fou depuis le chantier,"
   echo "        hooks/install.sh \"$DEST\""
-else
+elif [ "$FAMILLE" = LATEX ]; then
   echo "        finalisé : DEST dans Makefile.local, à côté du chantier et non dedans, puis"
   echo "        hooks/install.sh /chemin/finalise s'il est sous git"
 fi

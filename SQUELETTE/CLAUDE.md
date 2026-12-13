@@ -5,7 +5,9 @@ tous les assistants d'Olivier. Ce fichier n'ajoute que ce qui est propre à Clau
 règle nouvelle s'écrit dans `AGENTS.md`, pas ici, sinon les autres assistants l'ignorent.
 
 @AGENTS.md
+__SI_LATEX__
 @lib/SHAREDDIR/CONVENTIONS-LATEX.md
+__FIN_SI__
 
 ## Propre à Claude Code
 - Ton nom d'intervenant est `Claude-Code` : `.claude/settings.json` en signe tes commits,

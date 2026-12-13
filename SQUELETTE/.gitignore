@@ -1,3 +1,4 @@
+__SI_LATEX__
 # Artefacts LaTeX
 *.aux
 *.log
@@ -23,9 +24,18 @@
 # les figures PDF restent suivies.
 *.pdf
 !figures/**/*.pdf
+__SINON__
+# Produits de Python, refaits à la demande
+__pycache__/
+*.pyc
+# Secrets : jamais suivis ; le dépôt dit où ils sont rangés, pas leur valeur
+.env
+__FIN_SI__
 # Propre au chantier et à la machine
 lib/
+__SI_LATEX__
 figcommons-local.tex
+__FIN_SI__
 Makefile.local
 .claude/settings.local.json
 CLAUDE.local.md
