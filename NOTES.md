@@ -579,3 +579,62 @@ question hors dépôt (connexion d'une tablette au Wi-Fi), sans fichier touché 
 **Questions pour Olivier.** Aucune.
 
 Base : 895aac3
+
+## 2026-12-13 04h56 (code)
+**Fait.** Appliqué une consigne venue d'un chantier, puis son rectificatif : qu'aucun
+chantier ne reste sans copie hors de ce disque. Huit commits, de 4a727f8 à 103f9f9.
+- `nouveau-chantier.sh` : la copie privée sur GitHub devient le défaut, `--sans-github`
+  pour s'en passer, `--github` accepté sans effet. Un échec de `gh` finit en bloc
+  « ATTENTION », en fin de sortie, avec la commande à taper. La copie créée est vérifiée
+  aussitôt (déclarée, suivie par la branche) ; lancé par un assistant, le script lui fait
+  demander à Olivier un `make sha` dans son propre terminal.
+- `debut-session.sh` : sans dépôt distant, un avertissement fort à chaque session, que seule
+  la ligne `- Copie distante : aucune, voulu (date)` de `CHANTIER.md` fait taire. Un dépôt
+  envoyé puis privé de sa déclaration de dépôt distant (références `refs/remotes/` restées)
+  est dit « lien perdu », avec la commande qui renoue. Message doux pour une branche sans
+  suivi.
+- `make sha` (`Makefile`, `SQUELETTE/Makefile`) : les trois cas distingués.
+- SQUELETTE : `AGENTS.md`, `/reprise`, `/passation` (la question posée une fois, la réponse
+  écrite ; le lien perdu sans question), ligne à trou « Copie hors de ce disque » dans
+  `=LISEZ-MOI-SUR-CE-CHANTIER.md`, mécanisme expliqué dans `CHANTIER.md`.
+- `etat-chantiers.sh` : en tête du registre, les chantiers sans copie, ceux au lien perdu,
+  ceux sans copie par décision. JSON inchangé dans sa forme.
+- Documentation alignée : `README-CHANTIERS.md`, `=LISEZ-MOI-SUR-CE-CHANTIER.md`,
+  `CONVENTIONS-ARTICLES.md`, `CONVENTIONS-LATEX.md` (la voie du chat passe `--sans-github`,
+  le bac à sable n'ayant pas de quoi créer la copie), `AGENTS.md`.
+- Essais avec un faux `gh` et des dépôts d'essai, contrôle du lien perdu compris (renouer
+  marche ; si la copie a avancé ailleurs, git refuse et elle reste intacte). Aucun dépôt
+  créé sur GitHub, rien d'écrit dans l'annuaire. Non essayés : une ouverture depuis un vrai
+  terminal (le bac à sable refuse les pseudo-terminaux), le lien perdu sans journal de la
+  référence. La cause du lien perdu (un bac à sable qui défait `.git/config` ?) n'est pas
+  vérifiée.
+- Le registre du 13 décembre, lu d'ici, ne compte plus aucun chantier sans copie : les
+  rattrapages d'Olivier sont faits.
+
+**Décidé (Olivier).** La copie privée sur GitHub est le défaut de tout chantier neuf. Un
+chantier sans copie le dit à chaque session, jusqu'à ce qu'Olivier décide ; sa décision
+contraire s'écrit dans la fiche du chantier. Le rattrapage des chantiers existants est son
+geste.
+
+**À faire.**
+- Sur l'ordre d'Olivier, chantier au repos : porter aux chantiers ouverts la correction du
+  squelette (`AGENTS.md` : « Copie hors de ce disque » et « Fin » ; `.claude/commands/`
+  `reprise.md` et `passation.md` ; la cible `sha` du `Makefile` ; la ligne « Copie hors de
+  ce disque » de `=LISEZ-MOI-SUR-CE-CHANTIER.md`). Cela vaut pour tous les chantiers ouverts
+  que donne le registre, hors les quatre dépôts aux règles particulières. Le hook de début
+  de session et le registre les atteignent déjà par `lib/SHAREDDIR` : rien à porter pour eux.
+- Ancienne incohérence, non corrigée : la voie du chat (`CONVENTIONS-LATEX.md`,
+  `README-CHANTIERS.md`) écrit `cd <nom>` et `gh repo create <nom>`, alors que le script
+  ajoute le préfixe `CARE-CHANTIER-` ; de même `cd .../00-CHANTIERS-CARE/NOM` dans
+  `=LISEZ-MOI-SUR-CE-CHANTIER.md`.
+
+**Questions pour Olivier.**
+- `CLAUDE-PERSO.md`, ligne 58, que cette session ne peut pas écrire : remplacer
+  « , avec `--github` si je le demande. » par « . Le script crée de lui-même la copie privée
+  sur GitHub ; n'ajouter `--sans-github` que si je le demande. Si la fin de sa sortie me
+  demande quelque chose (gh a échoué, une vérification à faire dans mon terminal), me le
+  recopier. » ?
+- Porter le squelette aux chantiers ouverts maintenant, ou au fil de leurs sessions ?
+- Corriger l'incohérence du préfixe dans la voie du chat ?
+
+Base : 103f9f9
