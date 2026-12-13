@@ -6,8 +6,11 @@
                                  l'annuaire des chantiers, ~/00-CHANTIERS-CARE
   etat-publis.py --sans-ecrire   rapport à l'écran seulement
   etat-publis.py --sans-reseau   ne va pas chercher perso.bib sur la page web
-  etat-publis.py --depuis 2025   année à partir de laquelle un papier accepté doit être au
-                                 catalogue (défaut : l'année dernière)
+  etat-publis.py --depuis 2025   année à partir de laquelle un papier accepté doit avoir
+                                 son lien PDF (défaut : l'année dernière)
+  etat-publis.py --idhal ID      compare aussi les papiers à HAL, et HAL à ORCID ; l'ORCID
+                                 est celui que HAL rattache à l'idHal. L'identifiant n'est
+                                 pas écrit ici : c'est la tâche du matin qui le donne
 
 Un écart est une différence qui demande un geste : dans quel chantier, ou de la main
 d'Olivier, chaque écart le dit. ECARTS.json garde le jour où chacun a été vu pour la
@@ -22,7 +25,15 @@ Les contrôles :
   temporaire ; ou le CV n'a pas été recompilé depuis la dernière extraction.
 - ECART PAGE WEB : le perso.bib en ligne diffère de celui de BibDesk, ou des entrées n'ont
   pas le champ topics dont les pages ont besoin.
-- ECART PAPIER : un papier accepté récent sans son .tex au catalogue ou sans lien PDF.
+- ECART PAPIER : un papier accepté sans son .tex au catalogue, ou, récent, sans lien PDF.
+- ECART HAL : un papier accepté absent de HAL, ou un dépôt HAL absent d'ORCID.
+- FAIT EN ATTENTE : une note déposée dans la boîte du CV, ~/00-CHANTIERS-CARE/=BOITES/
+  CURRICULUM-VITAE=, par un chantier qui a appris un fait pour le CV, et pas encore rangée
+  dans son sous-dossier traites/.
+
+Ce que seul Olivier peut dire, qu'un papier n'aura pas de .tex ou n'ira pas sur HAL, et
+pourquoi, est écrit dans le chantier du CV, exceptions-publis.tsv : ces papiers ne sont
+plus signalés.
 
 Code de sortie : 0 sans écart, 1 avec écart, 2 sur une erreur d'usage.
 """
@@ -34,6 +45,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
 
 H = os.path.expanduser("~")
@@ -43,6 +55,10 @@ SCRIPTS_BIB = os.path.join(H, "bibliographie", "SCRIPTS")
 EXTRAITS = os.path.join(H, "bibliographie", "BIBFILES-GENERATED-BY-SCRIPTS")
 CV = os.path.join(H, "CURRICULUM-VITAE=")
 CV_PDF = [os.path.join(CV, "CV-DEVELOPPE="), os.path.join(CV, "CV-COMMENTE=")]
+EXCEPTIONS = os.path.join(CV, "exceptions-publis.tsv")
+BOITE_CV = os.path.join(H, "00-CHANTIERS-CARE", "=BOITES", "CURRICULUM-VITAE=")
+API_HAL = "https://api.archives-ouvertes.fr"
+API_ORCID = "https://pub.orcid.org/v3.0"
 URL_WEB = "https://www.lix.polytechnique.fr/~bournez/uploads/Main/perso.bib"
 ARCHIVES = os.path.join(H, "archives=-OK-CARE")
 # La copie diffusable d'abord : quand les sources seront verrouillées, c'est la seule lisible.
@@ -305,17 +321,47 @@ def catalogue():
     return None
 
 
-def papiers(ecarts, verifs, depuis):
-    cat = catalogue()
-    acceptes = []
+def exceptions(verifs, connues):
+    """{clé: {contrôle}} d'après exceptions-publis.tsv : clé, contrôle, raison."""
+    exc, inconnues = {}, []
+    try:
+        lignes = open(EXCEPTIONS, encoding="utf-8").read().splitlines()
+    except OSError:
+        verifs.append(("exceptions", "pas de fichier %s" % tilde(EXCEPTIONS)))
+        return exc
+    for l in lignes:
+        if not l.strip() or l.lstrip().startswith("#"):
+            continue
+        champs = [c.strip() for c in l.split("\t")]
+        if len(champs) >= 2:
+            exc.setdefault(champs[0], set()).add(champs[1])
+            if champs[0] not in connues:
+                inconnues.append(champs[0])
+    verifs.append(("exceptions", "%d entrées%s" % (len(exc), ", dont clés absentes de perso.bib : "
+                                                  + ", ".join(inconnues) if inconnues else "")))
+    return exc
+
+
+def excepte(exc, k, controle):
+    return bool(exc.get(k, set()) & {controle, "tout"})
+
+
+def acceptes():
+    """Les papiers acceptés de perso.bib : [(année ou 0, clé, champs)], du plus récent."""
+    res = []
     for k, (t, c) in entrees(lire(PERSO)).items():
         lieu = (c.get("journal", "") + " " + c.get("booktitle", "")).lower()
         if t not in ACCEPTES or "submitted" in lieu or "SUBMITTED" in c.get("specialpubliliste", ""):
             continue
         an = re.match(r"\d{4}", c.get("year", ""))
-        if an and int(an.group(0)) >= depuis:
-            acceptes.append((int(an.group(0)), k, c))
-    acceptes.sort(key=lambda x: (-x[0], x[1].lower()))
+        res.append((int(an.group(0)) if an else 0, k, c))
+    res.sort(key=lambda x: (-x[0], x[1].lower()))
+    return res
+
+
+def papiers(ecarts, verifs, depuis, exc):
+    cat = catalogue()
+    tous = acceptes()
     if not cat:
         verifs.append(("catalogue des papiers acceptés", "illisible ou absent"))
         texs = mpx = None
@@ -324,20 +370,22 @@ def papiers(ecarts, verifs, depuis):
         mpx = os.listdir(os.path.join(cat, MATHPIX)) if os.path.isdir(os.path.join(cat, MATHPIX)) else []
         verifs.append(("catalogue des papiers acceptés", tilde(cat)))
     sans_tex, sans_pdf = [], []
-    for an, k, c in acceptes:
+    for an, k, c in tous:
         n = re.escape(re.sub(r"[:/]", "_", k))
-        if texs is not None and not any(re.match(r"\d{4}-%s(-.*)?\.tex$" % n, f) for f in texs) \
+        if texs is not None and not excepte(exc, k, "tex") \
+                and not any(re.match(r"\d{4}-%s(-.*)?\.tex$" % n, f) for f in texs) \
                 and not any(re.match(r"\d{4}-%s(-|$)" % n, f) for f in mpx):
             sans_tex.append(k)
-        if not c.get("pdf"):
+        if an >= depuis and not c.get("pdf") and not excepte(exc, k, "pdf"):
             sans_pdf.append(k)
-    verifs.append(("papiers acceptés depuis %d" % depuis, "%d, dont %d sans .tex au catalogue, %d sans lien PDF"
-                   % (len(acceptes), len(sans_tex), len(sans_pdf))))
+    verifs.append(("papiers acceptés", "%d, dont %d sans .tex au catalogue ; %d depuis %d sans lien PDF"
+                   % (len(tous), len(sans_tex), len(sans_pdf), depuis)))
     details = []
     if sans_tex:
         details.append("sans .tex Mathpix au catalogue : %s" % ", ".join(sans_tex))
     if sans_pdf:
-        details.append("sans champ pdf dans perso.bib, donc sans PDF sur la page web : %s" % ", ".join(sans_pdf))
+        details.append("depuis %d, sans champ pdf dans perso.bib, donc sans PDF sur la page web : %s"
+                       % (depuis, ", ".join(sans_pdf)))
     if details:
         ecarts.append({
             "type": "ECART PAPIER",
@@ -348,10 +396,103 @@ def papiers(ecarts, verifs, depuis):
             "details": details})
 
 
+def boite(ecarts, verifs):
+    if not os.path.isdir(BOITE_CV):
+        verifs.append(("boîte du CV", "pas encore ouverte"))
+        return
+    notes = sorted(f for f in os.listdir(BOITE_CV)
+                   if not f.startswith(".") and os.path.isfile(os.path.join(BOITE_CV, f)))
+    verifs.append(("boîte du CV", "%d note%s en attente" % (len(notes), "s" if len(notes) > 1 else "")))
+    if notes:
+        ecarts.append({
+            "type": "FAIT EN ATTENTE",
+            "chantier": CHANTIER_CV,
+            "demande": "« Traite la boîte du CV » : reporter chaque fait dans le CV ou dans "
+                       "perso.bib, puis ranger la note dans traites/.",
+            "details": ["%s, déposée le %s" % (f, datetime.datetime.fromtimestamp(
+                os.path.getmtime(os.path.join(BOITE_CV, f))).strftime("%d/%m/%Y")) for f in notes]})
+
+
+def titre(t):
+    """Un titre réduit à ses lettres et chiffres, sans accents ni LaTeX."""
+    t = re.sub(r"\\[a-zA-Z]+", " ", t)
+    t = unicodedata.normalize("NFKD", t)
+    return "".join(c for c in t if c.isalnum() and ord(c) < 128).lower()
+
+
+def meme_titre(a, b):
+    return a == b or (min(len(a), len(b)) >= 40 and (a.startswith(b) or b.startswith(a)))
+
+
+def json_web(url):
+    r = subprocess.run(["curl", "-sS", "-f", "--max-time", "60", "-H", "Accept: application/json", url],
+                       capture_output=True)
+    if r.returncode != 0:
+        raise OSError(r.stderr.decode(errors="replace").strip() or "erreur %d" % r.returncode)
+    return json.loads(r.stdout)
+
+
+def hal(ecarts, verifs, idhal, exc):
+    q = "q=authIdHal_s:%s" % idhal
+    try:
+        docs = json_web("%s/search/?%s&fl=halId_s,doiId_s,arxivId_s,title_s&rows=2000&wt=json"
+                        % (API_HAL, q))["response"]["docs"]
+        ref = json_web("%s/ref/author/?q=idHal_s:%s&fl=orcidId_s,valid_s&wt=json"
+                       % (API_HAL, idhal))["response"]["docs"]
+    except (OSError, ValueError, KeyError) as e:
+        verifs.append(("HAL", "non vérifié : %s" % e))
+        return
+    dois = {d["doiId_s"].lower() for d in docs if d.get("doiId_s")}
+    arxivs = {d["arxivId_s"].lower() for d in docs if d.get("arxivId_s")}
+    titres = [titre(t) for d in docs for t in d.get("title_s", [])]
+    absents = []
+    for an, k, c in acceptes():
+        if excepte(exc, k, "hal"):
+            continue
+        doi = re.sub(r"^https?://(dx\.)?doi\.org/", "", c.get("doi", "")).lower()
+        ax = re.sub(r"^arxiv:|v\d+$", "", c.get("eprint", "").lower())
+        t = titre(c.get("title", ""))
+        if (doi and doi in dois) or (ax and ax in arxivs) or (t and any(meme_titre(t, u) for u in titres)):
+            continue
+        absents.append(k)
+    verifs.append(("HAL", "%d dépôts rattachés à l'idHal ; %d papiers acceptés introuvables"
+                   % (len(docs), len(absents))))
+    details = []
+    if absents:
+        details.append("papiers acceptés introuvables sur HAL (ni DOI, ni arXiv, ni titre) : %s"
+                       % ", ".join(absents))
+    orcids = sorted({o.rsplit("/", 1)[-1] for d in ref for o in d.get("orcidId_s", [])})
+    if len(orcids) != 1:
+        verifs.append(("ORCID", "non vérifié : HAL rattache %d ORCID à l'idHal" % len(orcids)))
+    else:
+        try:
+            groupes = json_web("%s/%s/works" % (API_ORCID, orcids[0])).get("group", [])
+        except (OSError, ValueError) as e:
+            verifs.append(("ORCID", "non vérifié : %s" % e))
+            groupes = None
+        if groupes is not None:
+            dans = {e["external-id-value"].lower() for g in groupes
+                    for e in (g.get("external-ids") or {}).get("external-id", [])
+                    if e.get("external-id-type") == "hal"}
+            manquent = sorted(d["halId_s"] for d in docs if d["halId_s"].lower() not in dans)
+            verifs.append(("ORCID", "%d travaux ; %d dépôts HAL absents" % (len(groupes), len(manquent))))
+            if manquent:
+                details.append("dépôts HAL absents d'ORCID : %s" % ", ".join(manquent))
+    if details:
+        ecarts.append({
+            "type": "ECART HAL",
+            "chantier": CHANTIER_CV,
+            "demande": "Déposer sur HAL les papiers absents, ou les rattacher à l'idHal s'ils y "
+                       "sont sous un autre nom, et transférer vers ORCID les dépôts qui n'y sont pas. "
+                       "Ces gestes demandent ta connexion : une séance avec toi, comme le 29 novembre. "
+                       "Un papier qui n'ira pas sur HAL s'inscrit dans exceptions-publis.tsv.",
+            "details": details})
+
+
 # ---- rapport ----
 
 def main(argv):
-    ecrire, reseau = True, True
+    ecrire, reseau, idhal = True, True, None
     depuis = datetime.date.today().year - 1
     i = 0
     while i < len(argv):
@@ -362,6 +503,8 @@ def main(argv):
             reseau = False
         elif a == "--depuis" and i + 1 < len(argv) and argv[i + 1].isdigit():
             depuis = int(argv[i + 1]); i += 1
+        elif a == "--idhal" and i + 1 < len(argv) and re.match(r"^[\w.-]+$", argv[i + 1]):
+            idhal = argv[i + 1]; i += 1
         else:
             print(__doc__.split("\n\n")[1])
             return 2
@@ -373,7 +516,13 @@ def main(argv):
     bib_publique(ecarts, verifs)
     cv(ecarts, verifs)
     page_web(ecarts, verifs, reseau)
-    papiers(ecarts, verifs, depuis)
+    exc = exceptions(verifs, set(entrees(lire(PERSO))))
+    papiers(ecarts, verifs, depuis, exc)
+    if idhal and reseau:
+        hal(ecarts, verifs, idhal, exc)
+    elif idhal:
+        verifs.append(("HAL et ORCID", "non vérifiés (--sans-reseau)"))
+    boite(ecarts, verifs)
 
     aujourdhui = datetime.date.today()
     js = os.path.join(ANNUAIRE, "ECARTS.json")
