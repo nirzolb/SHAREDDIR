@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+"""État de la chaîne des publications d'Olivier : de BibDesk à la copie publique, au CV,
+à la page web et au catalogue des papiers acceptés. Ne modifie rien de ce qu'il contrôle.
+
+  etat-publis.py                 rapport à l'écran, et ECARTS.md, ECARTS.json écrits dans
+                                 l'annuaire des chantiers, ~/00-CHANTIERS-CARE
+  etat-publis.py --sans-ecrire   rapport à l'écran seulement
+  etat-publis.py --sans-reseau   ne va pas chercher perso.bib sur la page web
+  etat-publis.py --depuis 2025   année à partir de laquelle un papier accepté doit être au
+                                 catalogue (défaut : l'année dernière)
+
+Un écart est une différence qui demande un geste : dans quel chantier, ou de la main
+d'Olivier, chaque écart le dit. ECARTS.json garde le jour où chacun a été vu pour la
+première fois ; la tâche du matin en fait un mail par écart, avec son âge. Rien de ce
+rapport n'entre dans SHAREDDIR, qui est public.
+
+Les contrôles :
+- ECART BIB PUBLIQUE : la copie SHAREDDIR/BIBDESKDIR en retard sur BibDesk
+  (copie-bib.sh --verifier), ou le zip public des .tex en retard sur le catalogue.
+- ECART CV : les fichiers que le CV extrait de perso.bib ne sont plus ce qu'en tireraient
+  aujourd'hui ses scripts, ~/bibliographie/SCRIPTS, relancés ici dans un dossier
+  temporaire ; ou le CV n'a pas été recompilé depuis la dernière extraction.
+- ECART PAGE WEB : le perso.bib en ligne diffère de celui de BibDesk, ou des entrées n'ont
+  pas le champ topics dont les pages ont besoin.
+- ECART PAPIER : un papier accepté récent sans son .tex au catalogue ou sans lien PDF.
+
+Code de sortie : 0 sans écart, 1 avec écart, 2 sur une erreur d'usage.
+"""
+import datetime
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+H = os.path.expanduser("~")
+BIBDESK = os.path.join(H, "bibliographie", "BIBDESK-DIR=")
+PERSO = os.path.join(BIBDESK, "perso.bib")
+SCRIPTS_BIB = os.path.join(H, "bibliographie", "SCRIPTS")
+EXTRAITS = os.path.join(H, "bibliographie", "BIBFILES-GENERATED-BY-SCRIPTS")
+CV = os.path.join(H, "CURRICULUM-VITAE=")
+CV_PDF = [os.path.join(CV, "CV-DEVELOPPE="), os.path.join(CV, "CV-COMMENTE=")]
+URL_WEB = "https://www.lix.polytechnique.fr/~bournez/uploads/Main/perso.bib"
+ARCHIVES = os.path.join(H, "archives=-OK-CARE")
+# La copie diffusable d'abord : quand les sources seront verrouillées, c'est la seule lisible.
+CATALOGUES = [os.path.join(ARCHIVES, "DIFFUSABLE"),
+              os.path.join(ARCHIVES, "Papers=", "=CAT-CP-FINAL-PDF-ETOILE-DANS-CE-DIRECTORY")]
+TEX = "CAT-DE-TEX-PUBLIES-RENOMMES-AVEC-CLE-PERSO-POINT-BIB"
+MATHPIX = "MATH-PIXS-DE-PDFS"
+SHARED = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ZIP_PUBLIC = os.path.join(SHARED, "BIBDESKDIR", "LATEX-PUBLIS", TEX + ".zip")
+ANNUAIRE = os.path.join(H, "00-CHANTIERS-CARE")
+
+CHANTIER_CV = "le chantier du CV, ~/CURRICULUM-VITAE="
+CHANTIER_WEB = "le chantier CARE-CHANTIER-PAGE-WEB"
+CHANTIER_SHARED = "SHAREDDIR, ~/public_raw/SHAREDDIR"
+
+ACCEPTES = {"article", "inproceedings", "conference", "incollection", "inbook", "book"}
+
+
+def tilde(p):
+    return "~" + p[len(H):] if p.startswith(H + "/") else p
+
+
+# ---- lecture de BibTeX, juste assez pour comparer des entrées ----
+
+def _valeur(t, i):
+    """Lit une valeur de champ à partir de t[i] ; rend (valeur, position suivante)."""
+    morceaux = []
+    while i < len(t):
+        while i < len(t) and t[i].isspace():
+            i += 1
+        if i >= len(t):
+            break
+        c = t[i]
+        if c == "{":
+            n, j = 1, i + 1
+            while j < len(t) and n:
+                n += {"{": 1, "}": -1}.get(t[j], 0)
+                j += 1
+            morceaux.append(t[i + 1:j - 1])
+            i = j
+        elif c == '"':
+            n, j = 0, i + 1
+            while j < len(t) and not (t[j] == '"' and n == 0):
+                n += {"{": 1, "}": -1}.get(t[j], 0)
+                j += 1
+            morceaux.append(t[i + 1:j])
+            i = j + 1
+        else:
+            m = re.match(r"[^,#\s}]+", t[i:])
+            morceaux.append(m.group(0) if m else "")
+            i += len(m.group(0)) if m else 1
+        while i < len(t) and t[i].isspace():
+            i += 1
+        if i < len(t) and t[i] == "#":
+            i += 1
+            continue
+        break
+    return " ".join(" ".join(morceaux).split()), i
+
+
+def entrees(texte):
+    """{clé: (type, {champ: valeur})}, sans @comment, @string ni @preamble."""
+    res, i = {}, 0
+    for m in re.finditer(r"@\s*(\w+)\s*\{", texte):
+        if m.start() < i:
+            continue
+        n, j = 1, m.end()
+        while j < len(texte) and n:
+            n += {"{": 1, "}": -1}.get(texte[j], 0)
+            j += 1
+        i = j
+        typ = m.group(1).lower()
+        if typ in ("comment", "string", "preamble"):
+            continue
+        corps = texte[m.end():j - 1]
+        cle, _, reste = corps.partition(",")
+        champs, k = {}, 0
+        while k < len(reste):
+            mm = re.compile(r"\s*,?\s*([\w.:+-]+)\s*=\s*").match(reste, k)
+            if not mm:
+                break
+            v, k = _valeur(reste, mm.end())
+            champs[mm.group(1).lower()] = v
+        res[cle.strip()] = (typ, champs)
+    return res
+
+
+def lire(p):
+    with open(p, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def difference(a, b):
+    """Ce qui distingue deux jeux d'entrées : clés en plus, en moins, modifiées."""
+    ea, eb = entrees(a), entrees(b)
+    plus = sorted(set(eb) - set(ea))
+    moins = sorted(set(ea) - set(eb))
+    modif = []
+    for k in sorted(set(ea) & set(eb)):
+        if ea[k] != eb[k]:
+            ta, ca = ea[k]
+            tb, cb = eb[k]
+            ch = sorted(c for c in set(ca) | set(cb) if ca.get(c) != cb.get(c))
+            modif.append("%s (%s)" % (k, ", ".join(ch) if ch else "type"))
+    return plus, moins, modif
+
+
+def resume(plus, moins, modif, quoi_plus, quoi_moins):
+    out = []
+    if plus:
+        out.append("%s : %s" % (quoi_plus, ", ".join(plus)))
+    if moins:
+        out.append("%s : %s" % (quoi_moins, ", ".join(moins)))
+    if modif:
+        out.append("modifiées : %s" % ", ".join(modif))
+    return out
+
+
+# ---- les contrôles ----
+
+def bib_publique(ecarts, verifs):
+    r = subprocess.run(["bash", os.path.join(SHARED, "SCRIPTS", "copie-bib.sh"), "--verifier"],
+                       capture_output=True, text=True)
+    retard = [l.split(":", 1)[1].strip() for l in r.stdout.splitlines() if "en retard" in l]
+    details = ["en retard sur BibDesk : %s" % f for f in retard]
+    verifs.append(("copie publique des .bib", "en retard" if retard else "à jour"))
+    cat = catalogue()
+    if cat and os.path.isfile(ZIP_PUBLIC):
+        with zipfile.ZipFile(ZIP_PUBLIC) as z:
+            dans_zip = {os.path.basename(n) for n in z.namelist()
+                        if n.endswith(".tex") and "__MACOSX" not in n}
+        au_cat = {f for f in os.listdir(os.path.join(cat, TEX)) if f.endswith(".tex")}
+        manque = sorted(au_cat - dans_zip)
+        verifs.append(("zip public des .tex", "%d sur %d .tex du catalogue" % (len(au_cat) - len(manque), len(au_cat))))
+        if manque:
+            details.append("le zip public BIBDESKDIR/LATEX-PUBLIS n'a pas %d des %d .tex du catalogue : %s"
+                           % (len(manque), len(au_cat), ", ".join(manque)))
+    if details:
+        ecarts.append({
+            "type": "ECART BIB PUBLIQUE",
+            "chantier": CHANTIER_SHARED,
+            "demande": "Mettre la copie publique au niveau : SCRIPTS/copie-bib.sh pour les .bib, "
+                       "le zip du catalogue pour les .tex, puis relire le diff et publier "
+                       "(do-public_raw-update.command).",
+            "details": details})
+
+
+def extraction_cv(tmp):
+    """Relance les extractions du CV, telles que ses scripts les écrivent, dans tmp.
+    Rend {nom de fichier: chemin dans tmp}, ou None si c'est impossible."""
+    tout = os.path.join(SCRIPTS_BIB, "biblio-perso-extract-all.command")
+    if not os.path.isfile(tout):
+        return None
+    with open(tout, encoding="latin-1") as f:
+        noms = [l.strip() for l in f if l.strip().endswith(".command") and not l.lstrip().startswith("#")]
+    produits = {}
+    for nom in noms:
+        with open(os.path.join(SCRIPTS_BIB, nom), encoding="latin-1") as f:
+            lignes = [l.strip() for l in f if l.strip().startswith("bibtool ")]
+        for l in lignes:
+            args = [os.path.expanduser(a) if a.startswith("~/") else a for a in shlex.split(l)]
+            if "-o" not in args:
+                continue
+            o = args.index("-o") + 1
+            if os.path.dirname(args[o]) != EXTRAITS:
+                continue  # n'écrire nulle part ailleurs que dans tmp
+            args = [os.path.join(tmp, a[len(EXTRAITS) + 1:]) if a.startswith(EXTRAITS + "/") else a
+                    for a in args]
+            r = subprocess.run(args, capture_output=True, text=True)
+            if r.returncode == 0 and os.path.isfile(args[o]):
+                produits[os.path.basename(args[o])] = args[o]
+    return produits
+
+
+def cv(ecarts, verifs):
+    details = []
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            produits = extraction_cv(tmp)
+        except FileNotFoundError:
+            produits = None
+        if not produits:
+            verifs.append(("extractions du CV", "non vérifiées (bibtool ou ~/bibliographie/SCRIPTS manquent)"))
+        else:
+            for nom in sorted(produits):
+                actuel = os.path.join(EXTRAITS, nom)
+                neuf = lire(produits[nom])
+                if not os.path.isfile(actuel):
+                    details.append("%s : absent, alors que les scripts le produisent" % nom)
+                elif lire(actuel) != neuf:
+                    plus, moins, modif = difference(lire(actuel), neuf)
+                    d = resume(plus, moins, modif, "entrées à ajouter", "entrées à retirer")
+                    details.append("%s : %s" % (nom, "; ".join(d) if d else "mise en forme différente"))
+            verifs.append(("extractions du CV", "%d fichiers en retard sur perso.bib" % len(details)
+                           if details else "à jour (%d fichiers)" % len(produits)))
+    extr = [os.path.join(EXTRAITS, f) for f in os.listdir(EXTRAITS) if f.endswith(".bib")] \
+        if os.path.isdir(EXTRAITS) else []
+    pdfs = [os.path.join(d, f) for d in CV_PDF if os.path.isdir(d) for f in os.listdir(d) if f.endswith(".pdf")]
+    if extr and pdfs:
+        t_extr = max(os.path.getmtime(p) for p in extr)
+        t_pdf = max(os.path.getmtime(p) for p in pdfs)
+        jour = lambda t: datetime.datetime.fromtimestamp(t).strftime("%d/%m/%Y %H:%M")
+        verifs.append(("compilation du CV", "dernière le %s, extraction le %s" % (jour(t_pdf), jour(t_extr))))
+        if t_pdf < t_extr:
+            details.append("le CV n'a pas été recompilé depuis la dernière extraction (%s)" % jour(t_extr))
+    if details:
+        ecarts.append({
+            "type": "ECART CV",
+            "chantier": CHANTIER_CV,
+            "demande": "« perso.bib a changé : relance les extractions "
+                       "(~/bibliographie/SCRIPTS/biblio-perso-extract-all.command), recompte les "
+                       "décomptes écrits à la main, puis prépare la recompilation. » La compilation "
+                       "publie le CV sur le serveur du LIX : elle attend ton feu vert.",
+            "details": details})
+
+
+def page_web(ecarts, verifs, reseau):
+    details = []
+    perso = lire(PERSO)
+    sans = sorted(k for k, (t, c) in entrees(perso).items() if not c.get("topics"))
+    if sans:
+        details.append("%d entrées de perso.bib sans champ topics, rangées par la page dans "
+                       "« Not covered by previous categories » : %s" % (len(sans), ", ".join(sans)))
+    if not reseau:
+        verifs.append(("perso.bib en ligne", "non vérifié (--sans-reseau)"))
+    else:
+        r = subprocess.run(["curl", "-sS", "-f", "--max-time", "40", URL_WEB],
+                           capture_output=True)
+        if r.returncode != 0 or not r.stdout:
+            verifs.append(("perso.bib en ligne", "non vérifié : %s"
+                           % (r.stderr.decode(errors="replace").strip() or "réponse vide")))
+        else:
+            en_ligne = r.stdout.decode("utf-8", errors="replace")
+            if r.stdout == open(PERSO, "rb").read():
+                verifs.append(("perso.bib en ligne", "identique à BibDesk"))
+            else:
+                plus, moins, modif = difference(en_ligne, perso)
+                d = resume(plus, moins, modif, "à ajouter en ligne", "en ligne seulement")
+                verifs.append(("perso.bib en ligne", "diffère de BibDesk"))
+                details.append("le perso.bib en ligne diffère de celui de BibDesk : %s"
+                               % ("; ".join(d) if d else "mise en forme seulement"))
+    if details:
+        ecarts.append({
+            "type": "ECART PAGE WEB",
+            "chantier": CHANTIER_WEB,
+            "demande": "Les topics manquants se complètent dans perso.bib, avec le chantier du CV. "
+                       "La republication de perso.bib sur le wiki (uploads/Main/perso.bib) se "
+                       "prépare dans le chantier de la page web, et c'est toi qui la lances.",
+            "details": details})
+
+
+def catalogue():
+    for c in CATALOGUES:
+        if os.path.isdir(os.path.join(c, TEX)):
+            try:
+                os.listdir(os.path.join(c, TEX))
+                return c
+            except OSError:
+                pass
+    return None
+
+
+def papiers(ecarts, verifs, depuis):
+    cat = catalogue()
+    acceptes = []
+    for k, (t, c) in entrees(lire(PERSO)).items():
+        lieu = (c.get("journal", "") + " " + c.get("booktitle", "")).lower()
+        if t not in ACCEPTES or "submitted" in lieu or "SUBMITTED" in c.get("specialpubliliste", ""):
+            continue
+        an = re.match(r"\d{4}", c.get("year", ""))
+        if an and int(an.group(0)) >= depuis:
+            acceptes.append((int(an.group(0)), k, c))
+    acceptes.sort(key=lambda x: (-x[0], x[1].lower()))
+    if not cat:
+        verifs.append(("catalogue des papiers acceptés", "illisible ou absent"))
+        texs = mpx = None
+    else:
+        texs = os.listdir(os.path.join(cat, TEX))
+        mpx = os.listdir(os.path.join(cat, MATHPIX)) if os.path.isdir(os.path.join(cat, MATHPIX)) else []
+        verifs.append(("catalogue des papiers acceptés", tilde(cat)))
+    sans_tex, sans_pdf = [], []
+    for an, k, c in acceptes:
+        n = re.escape(re.sub(r"[:/]", "_", k))
+        if texs is not None and not any(re.match(r"\d{4}-%s(-.*)?\.tex$" % n, f) for f in texs) \
+                and not any(re.match(r"\d{4}-%s(-|$)" % n, f) for f in mpx):
+            sans_tex.append(k)
+        if not c.get("pdf"):
+            sans_pdf.append(k)
+    verifs.append(("papiers acceptés depuis %d" % depuis, "%d, dont %d sans .tex au catalogue, %d sans lien PDF"
+                   % (len(acceptes), len(sans_tex), len(sans_pdf))))
+    details = []
+    if sans_tex:
+        details.append("sans .tex Mathpix au catalogue : %s" % ", ".join(sans_tex))
+    if sans_pdf:
+        details.append("sans champ pdf dans perso.bib, donc sans PDF sur la page web : %s" % ", ".join(sans_pdf))
+    if details:
+        ecarts.append({
+            "type": "ECART PAPIER",
+            "chantier": CHANTIER_CV,
+            "demande": "Pour chaque papier : déposer le PDF accepté au catalogue, en tirer le .tex "
+                       "Mathpix nommé ANNÉE-CLÉ, et préparer le dépôt du PDF sur la page web avec "
+                       "son champ pdf.",
+            "details": details})
+
+
+# ---- rapport ----
+
+def main(argv):
+    ecrire, reseau = True, True
+    depuis = datetime.date.today().year - 1
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--sans-ecrire":
+            ecrire = False
+        elif a == "--sans-reseau":
+            reseau = False
+        elif a == "--depuis" and i + 1 < len(argv) and argv[i + 1].isdigit():
+            depuis = int(argv[i + 1]); i += 1
+        else:
+            print(__doc__.split("\n\n")[1])
+            return 2
+        i += 1
+    if not os.path.isfile(PERSO):
+        print("etat-publis.py : %s absent, rien à contrôler sur cette machine." % tilde(PERSO))
+        return 0
+    ecarts, verifs = [], []
+    bib_publique(ecarts, verifs)
+    cv(ecarts, verifs)
+    page_web(ecarts, verifs, reseau)
+    papiers(ecarts, verifs, depuis)
+
+    aujourdhui = datetime.date.today()
+    js = os.path.join(ANNUAIRE, "ECARTS.json")
+    avant = {}
+    try:
+        avant = {e["type"]: e.get("depuis") for e in json.load(open(js))["ecarts"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    for e in ecarts:
+        e["depuis"] = avant.get(e["type"]) or aujourdhui.isoformat()
+        e["jours"] = (aujourdhui - datetime.date.fromisoformat(e["depuis"])).days
+
+    l = ["# Écarts de la chaîne des publications", "",
+         "Contrôle du %s, par SHAREDDIR/SCRIPTS/etat-publis.py. Ne pas éditer : régénéré." %
+         datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"), "", "## Vérifications", ""]
+    l += ["- %s : %s" % v for v in verifs]
+    l += ["", "## Écarts", ""]
+    if not ecarts:
+        l.append("Aucun.")
+    for e in ecarts:
+        age = "vu aujourd'hui" if e["jours"] == 0 else "depuis %d jour%s" % (e["jours"], "s" if e["jours"] > 1 else "")
+        l += ["### %s (%s)" % (e["type"], age), "",
+              "- À qui s'adresser : %s." % e["chantier"],
+              "- Quoi demander : %s" % e["demande"]]
+        l += ["- %s" % d for d in e["details"]]
+        l.append("")
+    texte = "\n".join(l).rstrip() + "\n"
+    print(texte, end="")
+    if ecrire and os.path.isdir(ANNUAIRE):
+        with open(os.path.join(ANNUAIRE, "ECARTS.md"), "w", encoding="utf-8") as f:
+            f.write(texte)
+        with open(js, "w", encoding="utf-8") as f:
+            json.dump({"genere": datetime.datetime.now().isoformat(timespec="minutes"),
+                       "verifications": [{"quoi": a, "etat": b} for a, b in verifs],
+                       "ecarts": ecarts}, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+    return 1 if ecarts else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
