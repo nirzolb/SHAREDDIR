@@ -20,7 +20,7 @@ Il est public dans SHAREDDIR : rien de personnel au-delà de chemins et de conve
   https://github.com/nirzolb/SHAREDDIR. Styles LaTeX, biblio, modèles, squelette de
   chantier. Depuis un chantier, il est en lecture seule (lib/SHAREDDIR) ; une correction de
   style se fait ici, puis se pousse.
-- Chantiers : /Users/bournez/00-CHANTIERS-CARE/<nom>, un dépôt privé chacun, avec ses
+- Chantiers : /Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-<nom>, un dépôt privé chacun, avec ses
   règles, AGENTS.md ou CLAUDE.md, qui priment sur ce fichier.
 
 ## En chantier (détails dans les règles du chantier)
@@ -54,8 +54,11 @@ Il est public dans SHAREDDIR : rien de personnel au-delà de chemins et de conve
   le fait par défaut (--doc pour un autre nom). [2 octobre 2026]
 - Ouvrir un chantier, depuis Claude Code ou Codex, où que je sois. Quand je dis « ouvre un
   chantier » dans un répertoire de projet de mon home, lancer
-  `/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh TYPE NOM --projet .`,
-  avec `--github` si je le demande. TYPE : expose, article (avec `--classe lipics`, `lncs`,
+    `/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh TYPE NOM --projet .`.
+  Le script crée de lui-même la copie privée sur GitHub ; n'ajouter `--sans-github` que si
+  je le demande. Si la fin de sa sortie me demande quelque chose (gh a échoué, une
+  vérification à faire dans mon terminal), me le recopier. TYPE : expose, article (avec
+  `--classe lipics`, `lncs`,
   `acm` ou `generic`), cours ou doc. Si ce que je dis n'est aucun des quatre (une note, un
   rapport, une lettre), proposer le plus proche, doc à défaut, et me le faire confirmer ;
   de même pour le nom, tiré du répertoire s'il manque. Le préfixe CARE-CHANTIER- se met
