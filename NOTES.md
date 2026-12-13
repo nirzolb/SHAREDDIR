@@ -658,3 +658,25 @@ rappels propres au chantier se complètent dans `AGENTS.md`. Non essayé depuis 
   alors que c'est le registre qui la donne : la retirer ?
 
 Base : 35f1299
+
+## 2026-12-13 11h18 (code)
+**Fait.**
+- `=LISEZ-MOI-SUR-CE-CHANTIER.md` (c52e6f5) : la liste « Chantiers ouverts à ce jour »,
+  périmée, renvoie au registre ; le tableau de ce qui se propage sépare `SCRIPTS/`, atteint
+  par le lien `lib/SHAREDDIR`, du squelette, recopié.
+- `CLAUDE-PERSO.md` (067fbb1, au nom d'Olivier, modifié de sa main) : la copie privée sur
+  GitHub par défaut à l'ouverture d'un chantier, `--sans-github` sur demande seulement, la
+  fin de la sortie du script à lui recopier ; le chemin d'un chantier porte le préfixe.
+- Olivier a mis à la Corbeille `~/Downloads/CHANTIERS-pour-SHAREDDIR`, le paquet du
+  2 septembre dont SHAREDDIR est sorti : une vieille copie de `CLAUDE-PERSO.md` y avait été
+  ouverte à la place de la bonne. Ses 17 fichiers sont tous dans l'historique git d'ici.
+
+**Décidé (Olivier).** La liste des chantiers n'est tenue que par le registre.
+
+**À faire.** Le portage du squelette aux chantiers ouverts, sur l'ordre d'Olivier, comme dans
+l'entrée de 04h56.
+
+**Questions pour Olivier.** Porter le squelette aux chantiers ouverts maintenant, ou au fil
+de leurs sessions ?
+
+Base : 067fbb1
