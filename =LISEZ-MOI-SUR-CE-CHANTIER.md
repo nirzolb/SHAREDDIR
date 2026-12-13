@@ -66,7 +66,7 @@ qui la donne (`SCRIPTS/etat-chantiers.sh`, ou `/registre`). Le CV,
 ## Ouvrir un chantier
 
 ```bash
-/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article NOM
+/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article|gestion NOM
 cd /Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-NOM && claude
 ```
 

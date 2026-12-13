@@ -6,7 +6,8 @@ SHAREDDIR. **Chantier** : document qui vit dans un dépôt git privé sous
 Code, parfois depuis le chat, et publié de temps en temps vers un répertoire *finalisé*
 que des tiers peuvent voir. Le dépôt est la seule source de vérité. Un chantier peut aussi
 être rangé ailleurs, avec les autres documents du projet qu'il sert : voir « Ranger un
-chantier ailleurs ».
+chantier ailleurs ». Un chantier de gestion, lui, n'a ni document à compiler ni finalisé :
+voir le type `gestion`, plus bas.
 
 ## Ouvrir un chantier
 
@@ -29,18 +30,18 @@ importer` le recopierait en lui-même. Le script le refuse, `make publier` et `m
 importer` aussi (chantiers ouverts depuis le 24 novembre 2026).
 
 **Depuis Claude Code ou Codex**, lancé dans le répertoire du projet : dire « ouvre un
-chantier exposé ici » (ou cours, doc, article), avec le nom si on l'a. L'assistant lance la
-commande ci-dessus ; CLAUDE-PERSO.md, que les deux lisent partout, le lui dit. Deux choses
-à savoir. Une session lancée hors de l'annuaire ne peut souvent pas y écrire : le lien est
-alors refusé, et le script affiche la ligne `ln -s` à taper dans ton terminal. Et la
-session qui ouvre le chantier n'est pas dedans : elle n'en a ni les règles, ni la
-signature, ni les hooks. On travaille dans une nouvelle session, ouverte dans
+chantier exposé ici » (ou cours, doc, article, gestion), avec le nom si on l'a.
+L'assistant lance la commande ci-dessus ; CLAUDE-PERSO.md, que les deux lisent partout, le
+lui dit. Deux choses à savoir. Une session lancée hors de l'annuaire ne peut souvent pas y
+écrire : le lien est alors refusé, et le script affiche la ligne `ln -s` à taper dans ton
+terminal. Et la session qui ouvre le chantier n'est pas dedans : elle n'en a ni les règles,
+ni la signature, ni les hooks. On travaille dans une nouvelle session, ouverte dans
 `CARE-CHANTIER-NOM`.
 
 **Sans projet**, rangé directement dans l'annuaire :
 
 ```
-/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article NOM
+/Users/bournez/public_raw/SHAREDDIR/SCRIPTS/nouveau-chantier.sh cours|expose|doc|article|gestion NOM
 cd /Users/bournez/00-CHANTIERS-CARE/CARE-CHANTIER-NOM && claude
 ```
 
@@ -51,6 +52,16 @@ Le document principal porte le nom du chantier sans le préfixe `CARE-CHANTIER-`
 Pour un article, `--classe lipics|lncs|acm|generic` (défaut lipics) ; les règles sont dans
 CONVENTIONS-ARTICLES.md, et `make full` / `make strip` donnent les versions longue et sans
 annexe (apxproof). Option `--dest /chemin/finalise` si le répertoire finalisé est déjà connu.
+
+**Un chantier de gestion** (`gestion`) tient une affaire de la machine ou de la vie
+courante, un compte en ligne, un rangement de fichiers, un réglage, sans LaTeX ni
+finalisé. Le document principal est `NOM.md` : ce qu'on gère, où on en est, ce qui a été
+décidé, ce qui reste à suivre. Les relevés datés vont dans `releves/`, le code dans
+`scripts/`, et `make` vérifie la syntaxe des scripts au lieu de compiler. Ses règles
+propres sont dans son `AGENTS.md` : la vérité est dans ce qu'on gère, pas dans le dépôt ;
+ce qui modifie l'état se fait sur ton ordre et se note avec de quoi le défaire ; aucun
+secret dans le dépôt. Sans projet, il se range dans l'annuaire ; `--dest` est refusé, et
+`--projet` ne crée pas de finalisé.
 
 **La copie hors de ce disque.** Le script crée de lui-même la copie privée du chantier sur
 GitHub, avec `gh` (connecté : `gh auth status`) ; sans elle, l'historique du chantier

@@ -29,8 +29,8 @@ Code : une règle nouvelle s'écrit ici, sinon les autres assistants l'ignorent.
 | | |
 |---|---|
 | `STYLEDIR/` | les styles et macros. `~/lib/LaTeX/Perso` y renvoie par des liens : une correction arrive dans le CV et les exposés sans recopie |
-| `SQUELETTE/` | le modèle de chantier : AGENTS.md (les règles, communes aux assistants), CLAUDE.md qui l'importe, NOTES.md, Makefile, hooks, `.claude/`, `.codex/` |
-| `SCRIPTS/nouveau-chantier.sh` | ouvre un chantier à partir du squelette ; `--projet DIR` le range dans un répertoire de projet avec son finalisé à côté, jamais dedans (le script refuse) ; `--dir` pour le ranger ailleurs que dans l'annuaire, où il reçoit alors un lien. Crée la copie privée sur GitHub par défaut (`--sans-github` pour s'en passer ; un essai : `--no-git`, ou `--sans-lien --sans-github`). Lançable par Claude Code ou Codex depuis le répertoire du projet ; si le lien de l'annuaire est refusé ou si `gh` échoue, la fin de sa sortie dit quoi taper |
+| `SQUELETTE/` | le modèle de chantier, un seul pour les deux familles (voir « Les types de chantier ») : AGENTS.md (les règles, communes aux assistants), CLAUDE.md qui l'importe, NOTES.md, Makefile, hooks, `.claude/`, `.codex/` |
+| `SCRIPTS/nouveau-chantier.sh` | ouvre un chantier à partir du squelette, LaTeX (`cours`, `expose`, `doc`, `article`) ou de gestion (`gestion`) ; `--projet DIR` le range dans un répertoire de projet avec son finalisé à côté, jamais dedans (le script refuse) ; `--dir` pour le ranger ailleurs que dans l'annuaire, où il reçoit alors un lien. Crée la copie privée sur GitHub par défaut (`--sans-github` pour s'en passer ; un essai : `--no-git`, ou `--sans-lien --sans-github`). Lançable par Claude Code ou Codex depuis le répertoire du projet ; si le lien de l'annuaire est refusé ou si `gh` échoue, la fin de sa sortie dit quoi taper |
 | `SCRIPTS/deplacer-chantier.sh` | déplace un chantier dans un autre répertoire : lien dans l'annuaire `~/00-CHANTIERS-CARE`, où le registre cherche, et renommage du répertoire où Claude Code range sa mémoire ; `--apres` rattrape un déplacement fait à la main. Lancé par Olivier, sessions fermées |
 | `SCRIPTS/etat-chantiers.sh` | dresse le registre de tous les chantiers à partir de git et de leur fiche `CHANTIER.md` ; il l'écrit hors de ce dépôt |
 | `SCRIPTS/qui.sh`, `debut-session.sh` | qui travaille dans un chantier, où est la version la plus avancée, et, à chaque début de session, l'avertissement d'un chantier sans copie hors de ce disque, que seule la décision d'Olivier écrite dans la fiche fait taire, ou dont le lien avec sa copie est perdu ; appelés par `make qui` et par les hooks de démarrage. Les chantiers les atteignent par `lib/SHAREDDIR` : une correction y arrive sans portage |
@@ -40,7 +40,7 @@ Code : une règle nouvelle s'écrit ici, sinon les autres assistants l'ignorent.
 | `SCRIPTS/nouveau-poste.sh` | ouvre et retire un poste temporaire, pour le cas rare où deux assistants travaillent en même temps au même chantier |
 | `SCRIPTS/style-anglais.py` | compare un texte anglais (.tex, .md, .txt) à la fiche `STYLE-ANGLAIS.md` : mesures contre la plage habituelle d'Olivier, tournures d'assistant, fautes et calques, phrases de plus de 40 mots. Sans dépendance ; atteint des chantiers par `lib/SHAREDDIR` |
 | `SCRIPTS/relecture.sh`, `relecture-tournures.py`, `STYLEDIR/relecture/` | `make relecture` : la version de relecture d'un document, pour la tablette. Les mêmes pages, au trait près, chacune allongée d'une bande avec les références citées sur la page et les tournures à revoir (celles de `style-anglais.py`), surlignées et numérotées dans la page. bibtex seulement, pas biblatex ; `pdftotext` pour les tournures. Atteints des chantiers par `lib/SHAREDDIR` |
-| `LATEX-EXEMPLES/` | les modèles de document que le script recopie |
+| `LATEX-EXEMPLES/` | les modèles de document que le script recopie, `gestion-minimal.md` compris |
 | `BIBDESKDIR/` | la bibliographie de référence, dont `@@reference-biblio.bib` |
 | `CONVENTIONS-LATEX.md`, `CONVENTIONS-ARTICLES.md` | importées automatiquement dans les chantiers par `lib/SHAREDDIR` |
 | `STYLE-ANGLAIS.md` | la fiche de style pour l'anglais d'Olivier, à laquelle les deux conventions renvoient |
@@ -49,6 +49,25 @@ Code : une règle nouvelle s'écrit ici, sinon les autres assistants l'ignorent.
 | `CLAUDE-PERSO.md` | les instructions personnelles d'Olivier pour ses assistants, lues partout par les liens `~/.claude/CLAUDE.md` (Claude Code) et `~/.codex/AGENTS.md` (Codex) |
 | `README-CHANTIERS.md` | l'aide-mémoire d'ensemble |
 | `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/` | les règles de ce dépôt et les réglages des deux assistants, suivis par git |
+
+## Les types de chantier
+
+Deux familles de chantiers sortent du même squelette. Les chantiers LaTeX, `cours`,
+`expose`, `doc` et `article`, ont un document à compiler et un finalisé. Les chantiers de
+gestion, `gestion`, tiennent une affaire de la machine ou de la vie courante : un document
+principal en Markdown, des relevés datés dans `releves/`, du code dans `scripts/`, ni LaTeX
+ni finalisé ; `make` y vérifie la syntaxe des scripts au lieu de compiler.
+
+Un seul squelette pour les deux : les règles communes, la présence, la passation, git, n'y
+sont écrites qu'une fois, et deux copies divergeraient en silence. Ce qui diffère d'une
+famille à l'autre est un bloc, ouvert par une ligne seule `__SI_LATEX__` (ou
+`__SI_GESTION__`), coupé par `__SINON__`, fermé par `__FIN_SI__` ; `nouveau-chantier.sh`
+garde la variante de la famille du chantier, retire les marques, et s'arrête sur un bloc mal
+formé. Ce qui n'est que LaTeX, `hooks/`, `figures/` et `.publier-exclude`, le script le
+retire d'un chantier de gestion. Une retouche du squelette s'essaie sur un type de chaque
+famille, avec `--no-git`, dans un répertoire temporaire ; quand elle ne vise qu'une famille,
+l'autre doit sortir identique, octet pour octet, à un chantier ouvert avant la retouche
+(`diff -r`). [13 décembre 2026]
 
 ## Le squelette ne se propage pas tout seul
 
