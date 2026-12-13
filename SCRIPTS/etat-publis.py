@@ -27,6 +27,9 @@ Les contrôles :
   pas le champ topics dont les pages ont besoin.
 - ECART PAPIER : un papier accepté sans son .tex au catalogue, ou, récent, sans lien PDF.
 - ECART HAL : un papier accepté absent de HAL, ou un dépôt HAL absent d'ORCID.
+- ECART COPIE DIFFUSABLE : la copie diffusable du catalogue, ~/archives=-OK-CARE/DIFFUSABLE,
+  pas remise au niveau depuis plus de deux jours, ou en retard sur le catalogue quand celui-ci
+  est lisible.
 - FAIT EN ATTENTE : une note déposée dans la boîte du CV, ~/00-CHANTIERS-CARE/=BOITES/
   CURRICULUM-VITAE=, par un chantier qui a appris un fait pour le CV, et pas encore rangée
   dans son sous-dossier traites/. Un nom qui commence par « . » ou « = » n'est pas une note.
@@ -62,7 +65,7 @@ API_ORCID = "https://pub.orcid.org/v3.0"
 URL_WEB = "https://www.lix.polytechnique.fr/~bournez/uploads/Main/perso.bib"
 ARCHIVES = os.path.join(H, "archives=-OK-CARE")
 # La copie diffusable d'abord : quand les sources seront verrouillées, c'est la seule lisible.
-CATALOGUES = [os.path.join(ARCHIVES, "DIFFUSABLE"),
+CATALOGUES = [os.environ.get("DIFFUSABLE") or os.path.join(ARCHIVES, "DIFFUSABLE"),
               os.path.join(ARCHIVES, "Papers=", "=CAT-CP-FINAL-PDF-ETOILE-DANS-CE-DIRECTORY")]
 TEX = "CAT-DE-TEX-PUBLIES-RENOMMES-AVEC-CLE-PERSO-POINT-BIB"
 MATHPIX = "MATH-PIXS-DE-PDFS"
@@ -392,7 +395,8 @@ def papiers(ecarts, verifs, depuis, exc):
             "chantier": CHANTIER_CV,
             "demande": "Pour chaque papier : déposer le PDF accepté au catalogue, en tirer le .tex "
                        "Mathpix nommé ANNÉE-CLÉ, et préparer le dépôt du PDF sur la page web avec "
-                       "son champ pdf.",
+                       "son champ pdf. La copie diffusable du catalogue se remet au niveau d'elle-même "
+                       "le lendemain matin.",
             "details": details})
 
 
@@ -412,6 +416,42 @@ def boite(ecarts, verifs):
                        "perso.bib, puis ranger la note dans traites/.",
             "details": ["%s, déposée le %s" % (f, datetime.datetime.fromtimestamp(
                 os.path.getmtime(os.path.join(BOITE_CV, f))).strftime("%d/%m/%Y")) for f in notes]})
+
+
+def copie_diffusable(ecarts, verifs):
+    copie, origine = CATALOGUES
+    if not os.path.isdir(copie):
+        verifs.append(("copie diffusable", "pas encore faite"))
+        return
+    details = []
+    tampon = os.path.join(copie, ".derniere-copie")
+    if not os.path.isfile(tampon):
+        details.append("la copie %s n'a jamais été remise au niveau par copie-diffusable.sh" % tilde(copie))
+        verifs.append(("copie diffusable", "sans date de mise à jour"))
+    else:
+        age = (datetime.datetime.now() - datetime.datetime.fromtimestamp(os.path.getmtime(tampon))).days
+        verifs.append(("copie diffusable", "remise au niveau il y a %d jour%s" % (age, "s" if age > 1 else "")))
+        if age > 2:
+            details.append("la copie %s n'a pas été remise au niveau depuis %d jours : la tâche du Mac "
+                           "qui la refait chaque matin tourne-t-elle ? Son journal : "
+                           "~/Library/Logs/copie-diffusable.log" % (tilde(copie), age))
+    try:
+        os.listdir(origine)
+        lisible = True
+    except OSError:
+        lisible = False  # sources fermées à cette session : seul le tampon renseigne
+    if lisible:
+        r = subprocess.run(["bash", os.path.join(SHARED, "SCRIPTS", "copie-diffusable.sh"), "--verifier"],
+                           capture_output=True, text=True)
+        if r.returncode == 1:
+            details.append(r.stdout.strip().splitlines()[0])
+    if details:
+        ecarts.append({
+            "type": "ECART COPIE DIFFUSABLE",
+            "chantier": "toi, dans ton Terminal : la copie se fait hors de Claude",
+            "demande": "Lancer ~/public_raw/SHAREDDIR/SCRIPTS/copie-diffusable.sh, et si la tâche du "
+                       "matin ne tourne plus, la réinstaller par installer-copie-diffusable.sh.",
+            "details": details})
 
 
 def titre(t):
@@ -523,6 +563,7 @@ def main(argv):
         hal(ecarts, verifs, idhal, exc)
     elif idhal:
         verifs.append(("HAL et ORCID", "non vérifiés (--sans-reseau)"))
+    copie_diffusable(ecarts, verifs)
     boite(ecarts, verifs)
 
     aujourdhui = datetime.date.today()
