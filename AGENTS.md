@@ -88,6 +88,10 @@ dépôts ne se portent pas mécaniquement, leurs règles étant trop particuliè
 PAGE-WEB, WORKFLOW-OMNIFOCUS-MAIL-DT-DIR, et le dépôt du CV, `/Users/bournez/CURRICULUM-VITAE=`,
 qui suit les usages sans venir du squelette.
 
+Un chantier en retard sur le squelette n'est pas un manque : rien ne se porte de soi-même,
+l'entrée de passation dit seulement quels chantiers la correction pourrait intéresser.
+[16 décembre 2026]
+
 Un portage se fait sur l'ordre d'Olivier, chantier au repos, répété d'abord sur une copie
 jetable quand il touche aux règles. Il laisse dans le cahier du chantier une entrée
 `(code, depuis SHAREDDIR)` : le registre la reconnaît et ne compte pas ce commit comme une

@@ -785,3 +785,32 @@ dans des chantiers à clé : d'où les clés de Codex. La tâche Notion change c
   sur le wiki.
 
 Base : 615e0df
+
+## 2026-12-16 11h25 (code)
+**Fait.**
+- Boîte de SHAREDDIR traitée : deux notes du chantier du CV, rangées dans `traites/` avec
+  leur ligne « Traité le ».
+- `SCRIPTS/etat-publis.py` (3234fd4) : plus d'alerte sur le champ `pdf` de `perso.bib`
+  (`--depuis` et l'exception `pdf` acceptés sans effet) ; comparaison des titres avec HAL
+  corrigée (macros gardant leur nom sauf mise en forme et accents, `&` vaut `and`, champ
+  `chapter` des chapitres). Liste HAL de 14 à 10, les quatre faux absents sortis, aucun
+  entré. Ligne d'`AGENTS.md` alignée.
+- Push refusé par le hook pre-push (copie de la bibliographie en retard) : `copie-bib.sh`,
+  puis `perso.bib` commité au nom d'Olivier (fd8d758, MZB+94 corrigé dans BibDesk), poussé.
+
+**Décidé (Olivier).** Pas de champ `pdf` systématique dans `perso.bib`. Pas de portage
+systématique du squelette : un chantier en retard n'est pas un manque (règle dans
+`AGENTS.md`). Le portage de l'entrée du 13 décembre à 04h56 est abandonné.
+
+**À faire.**
+- Rien à porter : seul `SCRIPTS/` a changé, atteint par le lien `lib/SHAREDDIR`.
+- Hors de ce dépôt : les commits de clé des six chantiers à clé, à leur passation ; la
+  confiance de Codex dans cinq d'entre eux.
+- Chantier du CV : sept papiers acceptés vraiment absents de HAL, trois sous un autre titre
+  ou sans Olivier, sept dépôts HAL absents d'ORCID.
+
+**Questions pour Olivier.** VEILLE et les fichiers orphelins du dépôt ; la table des
+domaines et le chantier PILOTAGE ; le rattrapage du CV (`./scripthdrweb`) et la
+republication de `perso.bib` sur le wiki.
+
+Base : fd8d758
