@@ -834,7 +834,7 @@ qui le refait ?
 
 Base : 208fbe7
 
-## 2026-12-16 12h30 (code)
+## 2026-12-16 12h04 (code)
 **Fait.**
 - Zip public des `.tex` Mathpix (`BIBDESKDIR/LATEX-PUBLIS`) : fait à la main par Olivier
   le 20 mai 2026 (Finder), jamais refait. Refait depuis la copie diffusable, sans clé :
