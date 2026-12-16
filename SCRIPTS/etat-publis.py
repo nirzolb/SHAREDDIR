@@ -6,8 +6,8 @@
                                  l'annuaire des chantiers, ~/00-CHANTIERS-CARE
   etat-publis.py --sans-ecrire   rapport à l'écran seulement
   etat-publis.py --sans-reseau   ne va pas chercher perso.bib sur la page web
-  etat-publis.py --depuis 2025   année à partir de laquelle un papier accepté doit avoir
-                                 son lien PDF (défaut : l'année dernière)
+  etat-publis.py --depuis 2025   sans effet depuis le 16 décembre 2026 (l'alerte sur le
+                                 champ pdf est retirée), accepté pour les appels anciens
   etat-publis.py --idhal ID      compare aussi les papiers à HAL, et HAL à ORCID ; l'ORCID
                                  est celui que HAL rattache à l'idHal. L'identifiant n'est
                                  pas écrit ici : c'est la tâche du matin qui le donne
@@ -25,7 +25,8 @@ Les contrôles :
   temporaire ; ou le CV n'a pas été recompilé depuis la dernière extraction.
 - ECART PAGE WEB : le perso.bib en ligne diffère de celui de BibDesk, ou des entrées n'ont
   pas le champ topics dont les pages ont besoin.
-- ECART PAPIER : un papier accepté sans son .tex au catalogue, ou, récent, sans lien PDF.
+- ECART PAPIER : un papier accepté sans son .tex au catalogue. Un papier sans champ pdf
+  dans perso.bib n'est pas un manque (Olivier, 16 décembre 2026) : ce n'est plus signalé.
 - ECART HAL : un papier accepté absent de HAL, ou un dépôt HAL absent d'ORCID.
 - ECART COPIE DIFFUSABLE : la copie diffusable du catalogue, ~/archives=-OK-CARE/DIFFUSABLE,
   pas remise au niveau depuis plus de deux jours, ou en retard sur le catalogue quand celui-ci
@@ -390,30 +391,23 @@ def papiers(ecarts, verifs, depuis, exc):
         texs = os.listdir(os.path.join(cat, TEX))
         mpx = os.listdir(os.path.join(cat, MATHPIX)) if os.path.isdir(os.path.join(cat, MATHPIX)) else []
         verifs.append(("catalogue des papiers acceptés", tilde(cat)))
-    sans_tex, sans_pdf = [], []
+    sans_tex = []
     for an, k, c in tous:
         n = re.escape(re.sub(r"[:/]", "_", k))
         if texs is not None and not excepte(exc, k, "tex") \
                 and not any(re.match(r"\d{4}-%s(-.*)?\.tex$" % n, f) for f in texs) \
                 and not any(re.match(r"\d{4}-%s(-|$)" % n, f) for f in mpx):
             sans_tex.append(k)
-        if an >= depuis and not c.get("pdf") and not excepte(exc, k, "pdf"):
-            sans_pdf.append(k)
-    verifs.append(("papiers acceptés", "%d, dont %d sans .tex au catalogue ; %d depuis %d sans lien PDF"
-                   % (len(tous), len(sans_tex), len(sans_pdf), depuis)))
+    verifs.append(("papiers acceptés", "%d, dont %d sans .tex au catalogue" % (len(tous), len(sans_tex))))
     details = []
     if sans_tex:
         details.append("sans .tex Mathpix au catalogue : %s" % ", ".join(sans_tex))
-    if sans_pdf:
-        details.append("depuis %d, sans champ pdf dans perso.bib, donc sans PDF sur la page web : %s"
-                       % (depuis, ", ".join(sans_pdf)))
     if details:
         ecarts.append({
             "type": "ECART PAPIER",
             "chantier": CHANTIER_CV,
             "demande": "Pour chaque papier : déposer le PDF accepté au catalogue, en tirer le .tex "
-                       "Mathpix nommé ANNÉE-CLÉ, et préparer le dépôt du PDF sur la page web avec "
-                       "son champ pdf. La copie diffusable du catalogue se remet au niveau d'elle-même "
+                       "Mathpix nommé ANNÉE-CLÉ. La copie diffusable du catalogue se remet au niveau d'elle-même "
                        "le lendemain matin.",
             "details": details})
 
@@ -646,9 +640,20 @@ def acces(ecarts, verifs):
             "details": details})
 
 
+# Les macros de mise en forme s'effacent ; les autres gardent leur nom, comme HAL écrit
+# « delta » pour $\delta$.
+MISE_EN_FORME = {"emph", "em", "textit", "textbf", "textsc", "textrm", "texttt", "textsf",
+                 "it", "bf", "sc", "rm", "tt", "sf", "mbox", "hbox", "text", "mathrm", "mathit",
+                 "mathbf", "mathsf", "mathtt", "mathcal", "mathbb", "mathfrak", "boldsymbol",
+                 "ensuremath", "url", "relax", "protect", "noindent", "xspace",
+                 "c", "v", "u", "H", "d", "b", "t", "r", "k"}  # accents : \c{c} donne c
+
+
 def titre(t):
-    """Un titre réduit à ses lettres et chiffres, sans accents ni LaTeX."""
-    t = re.sub(r"\\[a-zA-Z]+", " ", t)
+    """Un titre réduit à ses lettres et chiffres, sans accents ni mise en forme LaTeX ;
+    « & » vaut « and »."""
+    t = re.sub(r"\\([a-zA-Z]+)", lambda m: " " if m.group(1) in MISE_EN_FORME else " %s " % m.group(1), t)
+    t = re.sub(r"\\?&", " and ", t)
     t = unicodedata.normalize("NFKD", t)
     return "".join(c for c in t if c.isalnum() and ord(c) < 128).lower()
 
@@ -684,8 +689,10 @@ def hal(ecarts, verifs, idhal, exc):
             continue
         doi = re.sub(r"^https?://(dx\.)?doi\.org/", "", c.get("doi", "")).lower()
         ax = re.sub(r"^arxiv:|v\d+$", "", c.get("eprint", "").lower())
-        t = titre(c.get("title", ""))
-        if (doi and doi in dois) or (ax and ax in arxivs) or (t and any(meme_titre(t, u) for u in titres)):
+        # Pour un chapitre (@inbook, @incollection), title est souvent celui du livre, et le
+        # texte d'Olivier est dans chapter : les deux se comparent.
+        ts = [t for t in (titre(c.get("title", "")), titre(c.get("chapter", ""))) if t]
+        if (doi and doi in dois) or (ax and ax in arxivs) or any(meme_titre(t, u) for t in ts for u in titres):
             continue
         absents.append(k)
     verifs.append(("HAL", "%d dépôts rattachés à l'idHal ; %d papiers acceptés introuvables"
