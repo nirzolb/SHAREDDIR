@@ -814,3 +814,22 @@ domaines et le chantier PILOTAGE ; le rattrapage du CV (`./scripthdrweb`) et la
 republication de `perso.bib` sur le wiki.
 
 Base : fd8d758
+
+## 2026-12-16 12h00 (code)
+**Fait.** `SCRIPTS/notes-traitees.sh`, appelé par `qui.sh --arrivee` : au début d'une
+session, un chantier apprend que ses notes déposées ailleurs ont été traitées (une fois,
+avec la ligne « Traité le »), et lesquelles attendent encore. Il passe par `qui.sh`, et non
+par `debut-session.sh`, parce que le CV et PAGE-WEB appellent `qui.sh` mais pas
+`debut-session.sh`. Essayé dans un dossier jetable : une note traitée dite une fois, une
+note en attente à chaque fois, celles des autres ignorées, depuis un poste aussi. Mode
+d'emploi des boîtes (`=BOITES/=LISEZ-MOI.md`, hors dépôt) et `AGENTS.md` à jour.
+
+**Décidé (Olivier).** Ce signal au démarrage, en plus du mail TRAITÉ du matin.
+
+**À faire.** Rien à porter. CARE-ET-PROGRAMMATION n'appelle pas `qui.sh` : il ne
+verra pas ses notes traitées.
+
+**Questions pour Olivier.** Le zip public des `.tex` (ECART BIB PUBLIQUE, 9 manquants) :
+qui le refait ?
+
+Base : 208fbe7

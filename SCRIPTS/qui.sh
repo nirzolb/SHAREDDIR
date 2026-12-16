@@ -126,6 +126,8 @@ EOF
     echo "($(g log -1 --date=short --format='%an, %cd' "$b")) : la version la plus avancée est peut-être là. Détail : make qui."
   fi
   note_presence
+  # les notes que ce chantier a déposées ailleurs, traitées ou en attente
+  [ -x "$(dirname "$0")/notes-traitees.sh" ] && "$(dirname "$0")/notes-traitees.sh"
   exit 0
 fi
 
