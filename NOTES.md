@@ -833,3 +833,26 @@ verra pas ses notes traitées.
 qui le refait ?
 
 Base : 208fbe7
+
+## 2026-12-16 12h30 (code)
+**Fait.**
+- Zip public des `.tex` Mathpix (`BIBDESKDIR/LATEX-PUBLIS`) : fait à la main par Olivier
+  le 20 mai 2026 (Finder), jamais refait. Refait depuis la copie diffusable, sans clé :
+  101 puis 110 (7ed2620), puis 112 (bfad979) après la copie diffusable relancée par Olivier.
+  Commits au nom d'Olivier. Comment le refaire : `AGENTS.md`, ligne `BIBDESKDIR/` (31a0591).
+- Note déposée dans la boîte du CV (Mathpix des papiers de 2026, EuroCG26 mal nommé),
+  traitée le jour même par le chantier du CV : NeurIps2026 et CoursEJCIFM20226 au
+  catalogue, EuroCG26 renommé, RP2026 et CCCManon2026 en exception. Le signal de
+  `notes-traitees.sh` l'a annoncé ici au démarrage : il marche.
+
+**Décidé (Olivier).** Le zip se refait à la main, quand le contrôle du matin le dit en
+retard.
+
+**À faire.** Rien à porter. 18 papiers acceptés sans Mathpix, tous de 2024 ou avant : au
+chantier du CV (mail ECART PAPIER).
+
+**Questions pour Olivier.** VEILLE et les fichiers orphelins du dépôt ; la table des
+domaines et le chantier PILOTAGE ; le rattrapage du CV (`./scripthdrweb`) et la
+republication de `perso.bib` sur le wiki.
+
+Base : bfad979
